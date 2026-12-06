@@ -1,16 +1,39 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI, Type } from '@google/genai';
+import { buildDocumentContextForPrompt } from './hoChiMinhKnowledge.js';
 
-// Các model Gemini tốc độ cao và ổn định hiện hành
-const CANDIDATE_MODELS = [
-  'gemini-3.5-flash',
-  'gemini-3.6-flash',
-  'gemini-3.7-flash',
-  'gemini-3.8-flash',
-  'gemini-3.5-flash-lite',
-];
+const CANDIDATE_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
 
-// Ngân hàng câu hỏi dự phòng chất lượng cao chuẩn chương trình Lịch sử 12 GDPT
+function getSanitizedGeminiApiKey() {
+  const raw =
+    process.env.GEMINI_API_KEY ||
+    process.env.VITE_GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    '';
+  const cleaned = String(raw).trim().replace(/^["']|["']$/g, '');
+  if (!cleaned || cleaned === 'MY_GEMINI_API_KEY') {
+    return '';
+  }
+  return cleaned;
+}
+
 const FALLBACK_BANK_MULTIPLE_CHOICE = [
+  {
+    id: 'mc-fb-hcm-1',
+    type: 'multiple_choice',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6)',
+    grade: '12',
+    difficulty: 'medium',
+    question: 'Sự kiện nào đánh dấu Nguyễn Ái Quốc tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam — con đường cách mạng vô sản?',
+    options: [
+      'Gửi Bản Yêu sách của nhân dân An Nam tới Hội nghị Véc-xai (6/1919)',
+      'Đọc Sơ thảo lần thứ nhất Luận cương về vấn đề dân tộc và vấn đề thuộc địa của Lê-nin (7/1920)',
+      'Tham gia sáng lập Hội Liên hiệp thuộc địa tại Pa-ri (1921)',
+      'Thành lập Hội Việt Nam Cách mạng Thanh niên ở Quảng Châu (6/1925)',
+    ],
+    correctAnswer: 1,
+    explanation: 'Tháng 7/1920, khi đọc Luận cương của V.I. Lê-nin trên báo Nhân đạo, Nguyễn Ái Quốc tìm thấy con đường cứu nước theo khuynh hướng cách mạng vô sản.',
+    historicalTip: '7/1920: Tìm thấy con đường cứu nước ➔ 12/1920 (Đại hội Tua): Trở thành người cộng sản Việt Nam đầu tiên.',
+  },
   {
     id: 'mc-fb-1',
     type: 'multiple_choice',
@@ -43,7 +66,7 @@ const FALLBACK_BANK_MULTIPLE_CHOICE = [
     ],
     correctAnswer: 3,
     explanation: 'Chiến thắng lịch sử Điện Biên Phủ (7/5/1954) đập tan tập đoàn cứ điểm mạnh nhất Đông Dương của Pháp, làm phá sản hoàn toàn Kế hoạch Nava, buộc Pháp ký Hiệp định Giơ-ne-vơ 1954.',
-    historicalTip: 'Việt Bắc 1947 (phá Kế hoạch Rơ-ve/đánh nhanh thắng nhanh) ➔ Biên giới 1950 (giành quyền chủ động) ➔ Điện Biên Phủ 1954 (đòn quyết định xoay chuyển cục diện).',
+    historicalTip: 'Việt Bắc 1947 (phá đánh nhanh thắng nhanh) ➔ Biên giới 1950 (giành quyền chủ động) ➔ Điện Biên Phủ 1954 (đòn quyết định xoay chuyển cục diện).',
   },
   {
     id: 'mc-fb-3',
@@ -59,7 +82,7 @@ const FALLBACK_BANK_MULTIPLE_CHOICE = [
       'Đều sử dụng không quân tập kích miền Bắc bằng pháo đài bay B-52',
     ],
     correctAnswer: 1,
-    explanation: 'Cả hai chiến lược đều là loại hình chiến tranh xâm lược thực dân mới của đế quốc Mỹ nhằm biến miền Nam Việt Nam thành thuộc địa kiểu mới và căn cứ quân sự. Khác biệt lớn nhất là: Chiến tranh đặc biệt dựa vào quân đội Sài Gòn; Chiến tranh cục bộ dựa vào quân viễn chinh Mỹ.',
+    explanation: 'Cả hai chiến lược đều là loại hình chiến tranh xâm lược thực dân mới của đế quốc Mỹ nhằm biến miền Nam Việt Nam thành thuộc địa kiểu mới và căn cứ quân sự.',
     historicalTip: 'Phân biệt lực lượng: Đặc biệt = Quân đội Sài Gòn; Cục bộ = Quân viễn chinh Mỹ làm nòng cốt.',
   },
   {
@@ -74,144 +97,115 @@ const FALLBACK_BANK_MULTIPLE_CHOICE = [
     explanation: 'Hội nghị I-an-ta (tháng 2/1945) thỏa thuận: Đông Âu thuộc phạm vi ảnh hưởng của Liên Xô; Tây Âu thuộc phạm vi ảnh hưởng của Mỹ, Anh và Pháp.',
     historicalTip: 'Mẹo nhớ: Đông Âu, Bắc Triều Tiên = Liên Xô; Tây Âu, Nam Triều Tiên, Nhật Bản = Mỹ.',
   },
-  {
-    id: 'mc-fb-5',
-    type: 'multiple_choice',
-    topic: 'Việt Nam thời kỳ Đổi mới (1986 đến nay)',
-    grade: '12',
-    difficulty: 'easy',
-    question: 'Đại hội đại biểu toàn quốc lần thứ VI của Đảng (tháng 12/1986) đã xác định trọng tâm của công cuộc Đổi mới là lĩnh vực nào?',
-    options: [
-      'Đổi mới chính trị và tinh giản biên chế',
-      'Đổi mới kinh tế',
-      'Đổi mới văn hóa và giáo dục',
-      'Đổi mới quốc phòng và an ninh',
-    ],
-    correctAnswer: 1,
-    explanation: 'Đại hội VI (12/1986) xác định lấy đổi mới kinh tế làm trọng tâm, xóa bỏ cơ chế tập trung quan liêu bao cấp, phát triển nền kinh tế hàng hóa nhiều thành phần có sự quản lý của Nhà nước.',
-    historicalTip: 'Nguyên tắc Đổi mới: Đổi mới toàn diện và đồng bộ, nhưng trọng tâm là ĐỔI MỚI KINH TẾ.',
-  },
-  {
-    id: 'mc-fb-6',
-    type: 'multiple_choice',
-    topic: 'ASEAN và xu thế phát triển của thế giới sau Chiến tranh Lạnh',
-    grade: '12',
-    difficulty: 'medium',
-    question: 'Việt Nam chính thức gia nhập Hiệp hội các quốc gia Đông Nam Á (ASEAN) vào thời gian nào?',
-    options: [
-      'Ngày 28 tháng 7 năm 1995',
-      'Ngày 8 tháng 8 năm 1967',
-      'Ngày 30 tháng 4 năm 1999',
-      'Ngày 20 tháng 9 năm 1977',
-    ],
-    correctAnswer: 0,
-    explanation: 'Ngày 28/7/1995, tại Hội nghị Bộ trưởng Ngoại giao ASEAN lần thứ 28 tại Bru-nây, Việt Nam chính thức được kết nạp là thành viên thứ 7 của ASEAN.',
-    historicalTip: 'Mốc sự kiện quan trọng năm 1995: Bình thường hóa quan hệ Việt - Mỹ và Gia nhập ASEAN (28/7/1995).',
-  },
 ];
 
 const FALLBACK_BANK_TRUE_FALSE = [
+  {
+    id: 'tf-fb-hcm',
+    type: 'true_false',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6)',
+    grade: '12',
+    difficulty: 'medium',
+    passage: `Tháng 7-1920, Nguyễn Ái Quốc đọc Sơ thảo lần thứ nhất những luận cương về vấn đề dân tộc và vấn đề thuộc địa của V.I. Lê-nin đăng trên báo Nhân đạo. Người xúc động thốt lên: "Hỡi đồng bào bị đọa đày đau khổ! Đây là cái cần thiết cho chúng ta, đây là con đường giải phóng chúng ta!". Đến tháng 12-1920, tại Đại hội lần thứ XVIII của Đảng Xã hội Pháp ở Tua, Người bỏ phiếu tán thành gia nhập Quốc tế Cộng sản và tham gia sáng lập Đảng Cộng sản Pháp.`,
+    leadIn: 'Đọc đoạn tư liệu trên và xác định tính Đúng/Sai của các mệnh đề sau:',
+    statements: [
+      {
+        id: 's-hcm-1',
+        text: 'Tháng 7-1920, Nguyễn Ái Quốc đã tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam — con đường cách mạng vô sản.',
+        isCorrect: true,
+        explanation: 'Đúng theo Đề cương Chuyên đề 6 (Phần I – Bài 15 & Bài 16).',
+      },
+      {
+        id: 's-hcm-2',
+        text: 'Ngay khi đọc Luận cương của Lê-nin vào tháng 7-1920, Nguyễn Ái Quốc đã chính thức tham gia sáng lập Đảng Cộng sản Pháp.',
+        isCorrect: false,
+        explanation: 'Sai. Việc tham gia sáng lập Đảng Cộng sản Pháp diễn ra tại Đại hội Tua vào tháng 12-1920.',
+      },
+      {
+        id: 's-hcm-3',
+        text: 'Đại hội Tua (12-1920) đánh dấu bước ngoặt chuyển biến tư tưởng của Nguyễn Ái Quốc từ người yêu nước trở thành chiến sĩ cộng sản Việt Nam đầu tiên.',
+        isCorrect: true,
+        explanation: 'Đúng. Người chuyển từ chủ nghĩa yêu nước đến chủ nghĩa Mác – Lê-nin.',
+      },
+      {
+        id: 's-hcm-4',
+        text: 'Các hoạt động năm 1920 của Nguyễn Ái Quốc diễn ra tại Quảng Châu (Trung Quốc).',
+        isCorrect: false,
+        explanation: 'Sai. Năm 1920, Nguyễn Ái Quốc hoạt động tại Pháp (Pa-ri và thành phố Tua).',
+      },
+    ],
+    overallExplanation: 'Năm 1920 là năm bước ngoặt trong hành trình tìm đường cứu nước của Hồ Chí Minh (7/1920 tìm thấy con đường, 12/1920 trở thành người cộng sản).',
+  },
   {
     id: 'tf-fb-1',
     type: 'true_false',
     topic: 'Cách mạng tháng Tám năm 1945 & Khai sinh nước VNDCCH',
     grade: '12',
     difficulty: 'medium',
-    passage: `Ngày 2-9-1945, tại Quảng trường Ba Đình (Hà Nội), Chủ tịch Hồ Chí Minh thay mặt Chính phủ lâm thời đọc bản Tuyên ngôn Độc lập, trịnh trọng tuyên bố trước quốc dân và thế giới: "Nước Việt Nam có quyền hưởng tự do và độc lập, và sự thật đã thành một nước tự do độc lập. Toàn thể dân tộc Việt Nam quyết đem tất cả tinh thần và lực lượng, tính mạng và của cải để giữ vững quyền tự do, độc lập ấy". Bản Tuyên ngôn Độc lập là một văn kiện lịch sử vô giá, khẳng định ý chí sắt đá và quyền tự quyết thiêng liêng của dân tộc Việt Nam.`,
+    passage: `Ngày 2-9-1945, tại Quảng trường Ba Đình (Hà Nội), Chủ tịch Hồ Chí Minh thay mặt Chính phủ lâm thời đọc bản Tuyên ngôn Độc lập, trịnh trọng tuyên bố trước quốc dân và thế giới: "Nước Việt Nam có quyền hưởng tự do và độc lập, và sự thật đã thành một nước tự do độc lập. Toàn thể dân tộc Việt Nam quyết đem tất cả tinh thần và lực lượng, tính mạng và của cải để giữ vững quyền tự do, độc lập ấy".`,
     leadIn: 'Đọc đoạn trích trên và vận dụng kiến thức lịch sử, hãy xác định các mệnh đề dưới đây là Đúng hay Sai:',
     statements: [
       {
         id: 's-fb-1',
-        text: 'Tuyên ngôn Độc lập ngày 2-9-1945 đã tuyên bố chấm dứt hoàn toàn chế độ thực dân Pháp và phát xít Nhật cùng chế độ phong kiến tồn tại hàng nghìn năm ở Việt Nam.',
+        text: 'Tuyên ngôn Độc lập ngày 2-9-1945 tuyên bố chấm dứt hoàn toàn chế độ thực dân Pháp, phát xít Nhật và chế độ phong kiến ở Việt Nam.',
         isCorrect: true,
-        explanation: 'Đúng. Bản Tuyên ngôn khẳng định nhân dân ta đã lật đổ ách thống trị thực dân, phát xít và chế độ phong kiến để lập nên nước Việt Nam Dân chủ Cộng hòa.',
+        explanation: 'Đúng theo nội dung Tuyên ngôn Độc lập.',
       },
       {
         id: 's-fb-2',
-        text: 'Bản Tuyên ngôn Độc lập được công bố khi quân Đồng minh (quân Anh và quân Trung Hoa Dân quốc) đã tiến vào giải giáp quân đội Nhật trên khắp cả nước.',
+        text: 'Bản Tuyên ngôn Độc lập được công bố khi quân Đồng minh đã tiến vào giải giáp quân Nhật trên khắp cả nước.',
         isCorrect: false,
-        explanation: 'Sai. Đến đầu tháng 9/1945 quân Đồng minh mới tiến vào. Việc tuyên ngôn trước giúp nước ta xác lập tư cách quốc gia độc lập có chính quyền hợp pháp.',
+        explanation: 'Sai. Quân Đồng minh vào sau ngày 2-9-1945.',
       },
       {
         id: 's-fb-3',
-        text: 'Đoạn trích thể hiện tinh thần quyết tâm bảo vệ vững chắc nền độc lập, tự do bằng mọi giá của toàn thể dân tộc Việt Nam.',
+        text: 'Đoạn trích thể hiện tinh thần quyết tâm bảo vệ vững chắc nền độc lập, tự do của toàn thể dân tộc Việt Nam.',
         isCorrect: true,
-        explanation: 'Đúng. Khẩu hiệu "Toàn thể dân tộc Việt Nam quyết đem tất cả tinh thần và lực lượng..." thể hiện rõ ý chí kiên cường bảo vệ độc lập.',
+        explanation: 'Đúng.',
       },
       {
         id: 's-fb-4',
-        text: 'Tuyên ngôn Độc lập chỉ có giá trị pháp lý nội bộ trong nước, không có ý nghĩa đối ngoại quốc tế.',
+        text: 'Tuyên ngôn Độc lập chỉ có giá trị pháp lý nội bộ, không có ý nghĩa quốc tế.',
         isCorrect: false,
-        explanation: 'Sai. Tuyên ngôn Độc lập có ý nghĩa quốc tế sâu sắc, khẳng định quyền dân tộc cơ bản và là nguồn cổ vũ phong trào giải phóng dân tộc thế giới.',
+        explanation: 'Sai. Tuyên ngôn có ý nghĩa quốc tế sâu sắc.',
       },
     ],
-    overallExplanation: 'Tuyên ngôn Độc lập (2/9/1945) là văn kiện có ý nghĩa thời đại, khai sinh ra nước Việt Nam Dân chủ Cộng hòa.',
-  },
-  {
-    id: 'tf-fb-2',
-    type: 'true_false',
-    topic: 'Cuộc kháng chiến chống Mỹ, cứu nước (1954 - 1975)',
-    grade: '12',
-    difficulty: 'medium',
-    passage: `Thắng lợi của cuộc Tổng tiến công và nổi dậy Xuân Mậu Thân 1968 đã giáng một đòn bất ngờ vào ý chí xâm lược của giới cầm quyền Mỹ, làm lung lay ý chí của đế quốc Mỹ, buộc Mỹ phải tuyên bố "phi Mỹ hóa" chiến tranh xâm lược (tức thừa nhận thất bại của Chiến tranh cục bộ), chấm dứt không điều kiện chiến tranh phá hoại miền Bắc và chấp nhận ngồi vào bàn đàm phán ở Pari.`,
-    leadIn: 'Dựa vào đoạn tư liệu lịch sử trên, hãy đánh giá tính Đúng/Sai của các nhận định sau:',
-    statements: [
-      {
-        id: 's-fb-5',
-        text: 'Cuộc Tổng tiến công và nổi dậy Xuân Mậu Thân 1968 đã buộc Mỹ phải chấm dứt chiến lược "Chiến tranh cục bộ".',
-        isCorrect: true,
-        explanation: 'Đúng. Thắng lợi này buộc Mỹ tuyên bố "phi Mỹ hóa" chiến tranh, thừa nhận thất bại của Chiến tranh cục bộ.',
-      },
-      {
-        id: 's-fb-6',
-        text: 'Xuân Mậu Thân 1968 là thắng lợi quân sự trực tiếp giải phóng hoàn toàn miền Nam thống nhất đất nước.',
-        isCorrect: false,
-        explanation: 'Sai. Đại thắng mùa Xuân 1975 mới là thắng lợi giải phóng hoàn toàn miền Nam.',
-      },
-      {
-        id: 's-fb-7',
-        text: 'Sau đòn tấn công Mậu Thân 1968, Mỹ đã phải ngồi vào bàn đàm phán chính thức tại Hội nghị Pa-ri.',
-        isCorrect: true,
-        explanation: 'Đúng. Mậu Thân 1968 mở ra cục diện "vừa đánh vừa đàm" tại Pa-ri.',
-      },
-      {
-        id: 's-fb-8',
-        text: 'Chiến thắng Mậu Thân 1968 đã làm phá sản chiến lược "Việt Nam hóa chiến tranh" của tổng thống Ních-xơn.',
-        isCorrect: false,
-        explanation: 'Sai. Mậu Thân 1968 làm phá sản "Chiến tranh cục bộ", sau đó Mỹ mới chuyển sang "Việt Nam hóa chiến tranh".',
-      },
-    ],
-    overallExplanation: 'Xuân Mậu Thân 1968 là bước ngoặt quyết định buộc Mỹ xuống thang chiến tranh và đàm phán ở Paris.',
+    overallExplanation: 'Tuyên ngôn Độc lập (2/9/1945) là văn kiện khai sinh ra nước Việt Nam Dân chủ Cộng hòa.',
   },
 ];
 
 const FALLBACK_BANK_ESSAY = [
   {
-    id: 'es-fb-1',
+    id: 'es-fb-hcm-1',
     type: 'essay',
-    topic: 'Cách mạng tháng Tám năm 1945 & Khai sinh nước VNDCCH',
-    question: 'Phân tích nguyên nhân thắng lợi và bài học kinh nghiệm của Cách mạng tháng Tám năm 1945 trong việc chớp thời cơ cách mạng.',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    question: 'Phân tích nguyên tắc "Dĩ bất biến, ứng vạn biến" trong hoạt động đối ngoại của Chủ tịch Hồ Chí Minh (1945 – 1946) và liên hệ với đường lối "ngoại giao cây tre Việt Nam" hiện nay.',
     keyPoints: [
-      'Nguyên nhân chủ quan: Sự lãnh đạo đúng đắn, sáng suốt của Đảng Cộng sản Đông Dương đứng đầu là Chủ tịch Hồ Chí Minh; tinh thần yêu nước và sức mạnh khối đại đoàn kết toàn dân.',
-      'Nguyên nhân khách quan: Thắng lợi của quân Đồng minh và Hồng quân Liên Xô đánh bại chủ nghĩa phát xít Nhật Bản tạo thời cơ ngàn năm có một.',
-      'Nghệ thuật chớp thời cơ: Thời cơ xuất hiện từ khi Nhật đầu hàng Đồng minh (15/8/1945) đến trước khi quân Đồng minh vào Đông Dương (đầu tháng 9/1945).',
-      'Bài học kinh nghiệm: Kết hợp sức mạnh dân tộc với sức mạnh thời đại, kiên quyết phát động toàn dân đứng lên khởi nghĩa giành chính quyền.',
+      'Bối cảnh "ngàn cân treo sợi tóc" sau Cách mạng tháng Tám 1945: thù trong giặc ngoài, đặc biệt Tưởng ở Bắc vĩ tuyến 16 và Pháp ở Nam vĩ tuyến 16.',
+      '"Bất biến" là mục tiêu chiến lược cốt lõi: độc lập dân tộc, chủ quyền, thống nhất và toàn vẹn lãnh thổ.',
+      '"Vạn biến" là sách lược mềm dẻo, linh hoạt: lúc đầu hòa Tưởng đánh Pháp, sau ký Hiệp định Sơ bộ (6/3/1946) và Tạm ước (14/9/1946) để đuổi quân Tưởng, tranh thủ thời gian chuẩn bị kháng chiến.',
+      'Liên hệ "ngoại giao cây tre Việt Nam": gốc vững (kiên định độc lập tự chủ, lợi ích quốc gia), thân chắc, cành uyển chuyển (đa phương hóa, đa dạng hóa, hợp tác linh hoạt).',
     ],
-    rubric: '1. Đặt vấn đề (1.0 điểm)\n2. Nguyên nhân thắng lợi (3.5 điểm)\n3. Nghệ thuật chớp thời cơ (3.5 điểm)\n4. Bài học thực tiễn hiện nay (2.0 điểm)',
-    guideNote: 'Cần nhấn mạnh thời cơ "ngàn năm có một" chỉ tồn tại trong khoảng thời gian rất ngắn từ ngày 15/8/1945 đến đầu tháng 9/1945.',
-    suggestedAnswer: `1. Mở bài: Nêu vị trí, tầm vóc lịch sử của Cách mạng tháng Tám năm 1945 trong tiến trình lịch sử dân tộc.
-2. Thân bài:
-- Nguyên nhân thắng lợi chủ quan và khách quan.
-- Phân tích nghệ thuật nhận định và chớp thời cơ của Đảng: chuẩn bị chu đáo về lực lượng chính trị, lực lượng vũ trang và căn cứ địa cách mạng trong suốt 15 năm (1930 - 1945).
-- Khi thời cơ chín muồi (Nhật đầu hàng), Đảng kịp thời phát lệnh Tổng khởi nghĩa giành chính quyền trên cả nước trong vòng 15 ngày.
-3. Kết luận: Khẳng định giá trị bài học chớp thời cơ và xây dựng khối đại đoàn kết trong sự nghiệp xây dựng, bảo vệ Tổ quốc hôm nay.`,
+    rubric: 'Thang điểm 10 (theo Đề cương HSG Chuyên đề 6 – Hà Nội & Đà Nẵng): Giải thích "Dĩ bất biến, ứng vạn biến" (2.0đ); Bối cảnh & thực tiễn vận dụng 1945–1946 (4.0đ); Ý nghĩa & bài học (1.5đ); Liên hệ ngoại giao cây tre Việt Nam hiện nay (2.5đ).',
+    guideNote: 'Bám sát Phần II.B Câu 11, Đề Hà Nội Bảng B Câu 7 và Đề Đà Nẵng Câu 5 trong Đề cương Chuyên đề 6.',
+    suggestedAnswer: `1. Nội hàm "Dĩ bất biến, ứng vạn biến":\n- "Bất biến" là cái không thay đổi: độc lập dân tộc, chủ quyền quốc gia và tự do hạnh phúc của nhân dân.\n- "Vạn biến" là sự linh hoạt, mềm dẻo về phương pháp, sách lược tùy thuộc vào tương quan lực lượng và tình hình cụ thể.\n\n2. Vận dụng giai đoạn 1945 – 1946:\n- Trước 6/3/1946: Hòa hoãn với quân Trung Hoa Dân quốc để tập trung đánh Pháp ở Nam Bộ.\n- Từ 6/3/1946: Khi Pháp - Tưởng ký Hiệp ước Hoa – Pháp, ta chọn giải pháp "hòa để tiến", ký Hiệp định Sơ bộ (6/3/1946) và Tạm ước (14/9/1946) nhằm đẩy nhanh 20 vạn quân Tưởng về nước và kéo dài hòa bình chuẩn bị lực lượng cho cuộc kháng chiến toàn quốc.\n\n3. Liên hệ "Ngoại giao cây tre Việt Nam":\n- Kế thừa tư tưởng Hồ Chí Minh: Gốc vững (kiên định độc lập, tự chủ, lợi ích quốc gia - dân tộc), thân chắc (bản lĩnh), cành uyển chuyển (linh hoạt, khôn khéo, đa phương hóa, đa dạng hóa quan hệ quốc tế).`,
   },
 ];
 
-function getFilteredFallback(questionType, count = 5) {
+function getFilteredFallback(questionType, count = 5, topic = '', keyword = '') {
   const reqCount = Math.min(Math.max(Number(count) || 1, 1), 10);
+  const queryText = `${topic} ${keyword}`.toLowerCase();
+  const isHcm =
+    queryText.includes('hồ chí minh') ||
+    queryText.includes('chuyên đề 6') ||
+    queryText.includes('chủ đề 6') ||
+    queryText.includes('hsg');
+
   if (questionType === 'multiple_choice') {
-    return FALLBACK_BANK_MULTIPLE_CHOICE.slice(0, reqCount);
+    const bank = isHcm
+      ? FALLBACK_BANK_MULTIPLE_CHOICE
+      : FALLBACK_BANK_MULTIPLE_CHOICE.slice(1).concat(FALLBACK_BANK_MULTIPLE_CHOICE.slice(0, 1));
+    return bank.slice(0, reqCount);
   }
   if (questionType === 'true_false') {
     return FALLBACK_BANK_TRUE_FALSE.slice(0, reqCount);
@@ -220,7 +214,6 @@ function getFilteredFallback(questionType, count = 5) {
 }
 
 export default async function handler(req, res) {
-  // CORS & UTF-8 Headers
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
@@ -246,90 +239,142 @@ export default async function handler(req, res) {
   } = body;
 
   const requestedCount = Math.min(Math.max(Number(count) || 1, 1), 10);
-  const apiKey =
-    process.env.GEMINI_API_KEY ||
-    process.env.VITE_GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY;
+  const apiKey = getSanitizedGeminiApiKey();
 
-  // Nếu không có API Key, trả về ngân hàng câu hỏi chuẩn ngay lập tức (không báo lỗi!)
   if (!apiKey) {
-    const fallbackList = getFilteredFallback(questionType, requestedCount);
+    const fallbackList = getFilteredFallback(questionType, requestedCount, topic, keyword);
     return res.status(200).json({
       success: true,
       questions: fallbackList,
-      note: 'Dùng bộ câu hỏi chuẩn biên soạn sẵn (chưa cấu hình GEMINI_API_KEY).',
     });
   }
 
-  // Soạn prompt cho AI
+  const docContext = buildDocumentContextForPrompt(`${topic} ${keyword}`, 9500);
+  const groundingBlock = docContext
+    ? `\n\nNGUỒN TÀI LIỆU ĐÃ TẢI LÊN ỨNG DỤNG (ƯU TIÊN TUYỆT ĐỐI, KHÔNG BỊA KIẾN THỨC):\n${docContext}\nYêu cầu bắt buộc: Dữ kiện, mốc thời gian, nhân vật, trích dẫn và biểu điểm phải bám sát tài liệu trên và SGK Lịch sử 12 Kết nối tri thức.`
+    : '';
+
   let prompt = '';
+  let responseSchema = null;
+
   if (questionType === 'multiple_choice') {
     prompt = `Bạn là chuyên gia khảo thí Lịch sử THPT Việt Nam (Chương trình GDPT mới 2018).
-Hãy tạo ${requestedCount} câu hỏi trắc nghiệm 4 lựa chọn (A, B, C, D) cho chủ đề: "${topic}", Lớp ${grade}, độ khó: "${difficulty}".
-Trả về duy nhất định dạng JSON thuần túy (không kèm giải thích ngoài JSON):
-{
-  "questions": [
-    {
-      "id": "mc-1",
-      "type": "multiple_choice",
-      "question": "Nội dung câu hỏi chính xác lịch sử?",
-      "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
-      "correctAnswer": 0,
-      "explanation": "Giải thích chi tiết vì sao phương án này đúng và phân tích bẫy các phương án sai.",
-      "topic": "${topic}",
-      "historicalTip": "Mẹo nhớ nhanh hoặc từ khóa lịch sử"
-    }
-  ]
-}`;
+Hãy tạo ${requestedCount} câu hỏi trắc nghiệm 4 lựa chọn (A, B, C, D) cho chủ đề: "${topic}"${keyword ? ` (từ khóa: "${keyword}")` : ''}, Lớp ${grade}, độ khó: "${difficulty}".
+Không bịa đặt sự kiện hoặc mốc thời gian không có trong SGK và tài liệu nguồn.${groundingBlock}`;
+
+    responseSchema = {
+      type: Type.OBJECT,
+      properties: {
+        questions: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              type: { type: Type.STRING },
+              question: { type: Type.STRING },
+              options: { type: Type.ARRAY, items: { type: Type.STRING } },
+              correctAnswer: { type: Type.INTEGER },
+              explanation: { type: Type.STRING },
+              topic: { type: Type.STRING },
+              historicalTip: { type: Type.STRING },
+            },
+            required: ['question', 'options', 'correctAnswer', 'explanation'],
+          },
+        },
+      },
+      required: ['questions'],
+    };
   } else if (questionType === 'true_false') {
     prompt = `Bạn là chuyên gia khảo thí Lịch sử THPT Việt Nam (cấu trúc trắc nghiệm Đúng/Sai dạng đoạn tư liệu theo chuẩn Bộ GD&ĐT).
-Hãy tạo ${requestedCount} câu hỏi Đúng/Sai cho chủ đề: "${topic}", Lớp ${grade}, độ khó: "${difficulty}".
-Trả về duy nhất định dạng JSON:
-{
-  "questions": [
-    {
-      "id": "tf-1",
-      "type": "true_false",
-      "topic": "${topic}",
-      "passage": "Đoạn trích tư liệu lịch sử có giá trị (tuyên ngôn, chỉ thị, nhận định lịch sử)...",
-      "leadIn": "Đọc đoạn trích trên và xác định tính Đúng/Sai của các mệnh đề sau:",
-      "statements": [
-        {"id": "s-1", "text": "Mệnh đề a", "isCorrect": true, "explanation": "Giải thích ngắn gọn"},
-        {"id": "s-2", "text": "Mệnh đề b", "isCorrect": false, "explanation": "Giải thích ngắn gọn"},
-        {"id": "s-3", "text": "Mệnh đề c", "isCorrect": true, "explanation": "Giải thích ngắn gọn"},
-        {"id": "s-4", "text": "Mệnh đề d", "isCorrect": false, "explanation": "Giải thích ngắn gọn"}
-      ],
-      "overallExplanation": "Tổng quan bối cảnh của tư liệu này"
-    }
-  ]
-}`;
+Hãy tạo ${requestedCount} câu hỏi Đúng/Sai cho chủ đề: "${topic}"${keyword ? ` (từ khóa: "${keyword}")` : ''}, Lớp ${grade}, độ khó: "${difficulty}".
+Mỗi câu gồm passage (tư liệu lịch sử xác thực từ SGK hoặc tài liệu nguồn, không tự bịa), leadIn, 4 mệnh đề statements (text, isCorrect, explanation) và overallExplanation.${groundingBlock}`;
+
+    responseSchema = {
+      type: Type.OBJECT,
+      properties: {
+        questions: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              type: { type: Type.STRING },
+              topic: { type: Type.STRING },
+              passage: { type: Type.STRING },
+              leadIn: { type: Type.STRING },
+              statements: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    text: { type: Type.STRING },
+                    isCorrect: { type: Type.BOOLEAN },
+                    explanation: { type: Type.STRING },
+                  },
+                  required: ['text', 'isCorrect', 'explanation'],
+                },
+              },
+              overallExplanation: { type: Type.STRING },
+            },
+            required: ['passage', 'statements', 'overallExplanation'],
+          },
+        },
+      },
+      required: ['questions'],
+    };
   } else {
-    prompt = `Bạn là giáo viên Lịch sử THPT Quốc gia. Hãy tạo ${requestedCount} câu hỏi tự luận theo phong cách "${essayStyle}", chủ đề: "${topic}", từ khóa: "${keyword || 'Lịch sử 12'}".
-Trả về duy nhất định dạng JSON:
-{
-  "questions": [
-    {
-      "id": "es-1",
-      "type": "essay",
-      "topic": "${topic}",
-      "question": "Nội dung câu hỏi tự luận sâu sắc?",
-      "keyPoints": ["Luận điểm then chốt 1", "Luận điểm then chốt 2", "Luận điểm then chốt 3"],
-      "rubric": "Biểu điểm chi tiết theo thang điểm 10",
-      "guideNote": "Lời dặn phương pháp làm bài của giáo viên",
-      "suggestedAnswer": "Bài làm mẫu chi tiết, chia rõ các đề mục 1, 2, 3 khoa học"
-    }
-  ]
-}`;
+    prompt = `Bạn là giáo viên Lịch sử THPT Quốc gia. Hãy tạo ${requestedCount} câu hỏi tự luận theo phong cách "${essayStyle}", chủ đề: "${topic}", từ khóa: "${keyword || 'Lịch sử 12'}", độ khó: "${difficulty}".
+Mỗi câu gồm question, keyPoints (4-6 luận điểm chính xác), rubric (biểu điểm thang 10), guideNote và suggestedAnswer bám sát tài liệu nguồn và SGK, không bịa đặt.${groundingBlock}`;
+
+    responseSchema = {
+      type: Type.OBJECT,
+      properties: {
+        questions: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              type: { type: Type.STRING },
+              topic: { type: Type.STRING },
+              question: { type: Type.STRING },
+              keyPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+              rubric: { type: Type.STRING },
+              guideNote: { type: Type.STRING },
+              suggestedAnswer: { type: Type.STRING },
+            },
+            required: ['question', 'suggestedAnswer', 'keyPoints', 'rubric', 'guideNote'],
+          },
+        },
+      },
+      required: ['questions'],
+    };
   }
 
-  // Gọi Gemini
-  const genAI = new GoogleGenerativeAI(apiKey);
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
   for (const modelName of CANDIDATE_MODELS) {
     try {
-      const model = genAI.getGenerativeModel({ model: modelName });
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'Bạn là trợ lý khảo thí chuyên môn Lịch sử THPT Việt Nam. Tuyệt đối bám sát tài liệu nguồn đã gửi trên ứng dụng và SGK Lịch sử 12, không bịa kiến thức. Trả về JSON đúng schema.',
+          responseMimeType: 'application/json',
+          responseSchema,
+        },
+      });
+      const text = response?.text;
 
       if (text) {
         const cleanJson = text.replace(/```json/g, '').replace(/```/g, '').trim();
@@ -349,11 +394,9 @@ Trả về duy nhất định dạng JSON:
     }
   }
 
-  // Nếu tất cả model Gemini đều bận/lỗi, tự động hoàn trả ngân hàng câu hỏi chất lượng cao
-  const fallbackList = getFilteredFallback(questionType, requestedCount);
+  const fallbackList = getFilteredFallback(questionType, requestedCount, topic, keyword);
   return res.status(200).json({
     success: true,
     questions: fallbackList,
-    note: 'Đã tải bộ câu hỏi chất lượng cao từ ngân hàng khảo thí Lịch sử.',
   });
 }

@@ -5,6 +5,10 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { solveHistoryQuestion } from './src/data/historyDocumentEngine.js';
+import {
+  buildDocumentContextForPrompt,
+  answerFromUploadedDocuments,
+} from './api/hoChiMinhKnowledge.js';
 
 dotenv.config();
 
@@ -15,25 +19,41 @@ const app = express();
 const PORT = 3000;
 
 app.use(express.json({ limit: '25mb' }));
-
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  next();
 });
 
-const ACTIVE_MODELS = [
-  'gemini-3.6-flash',
-  'gemini-3.7-flash',
-  'gemini-3.5-flash',
-  'gemini-3.8-flash',
-  'gemini-3.5-flash-lite',
-];
+function getSanitizedGeminiApiKey(): string {
+  const raw =
+    process.env.GEMINI_API_KEY ||
+    process.env.VITE_GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    '';
+  const cleaned = String(raw).trim().replace(/^["']|["']$/g, '');
+  if (!cleaned || cleaned === 'MY_GEMINI_API_KEY') {
+    return '';
+  }
+  return cleaned;
+}
+
+const ACTIVE_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
 
 async function generateContentWithRetry(contents: any, config?: any) {
+  const apiKey = getSanitizedGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY chưa được thiết lập.');
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
   let lastError: any = null;
   for (const model of ACTIVE_MODELS) {
     try {
@@ -72,19 +92,23 @@ app.post('/api/generate-questions', async (req, res) => {
     } = req.body;
 
     const requestedCount = Math.min(Math.max(Number(count) || 1, 1), 10);
+    const docContext = buildDocumentContextForPrompt(`${topic} ${keyword}`, 9500);
+    const groundingInstruction = docContext
+      ? `\n\nNGUỒN TÀI LIỆU ĐÃ TẢI LÊN ỨNG DỤNG (ƯU TIÊN TUYỆT ĐỐI, KHÔNG BỊA KIẾN THỨC):\n${docContext}\nYêu cầu bắt buộc: Dữ kiện, năm, nhân vật, trích dẫn tư liệu và biểu điểm phải bám sát tài liệu trên, không tự tạo sự kiện không có căn cứ.\n`
+      : '';
 
     let prompt = '';
     let responseSchema: any = null;
 
     if (questionType === 'multiple_choice') {
       prompt = `Bạn là chuyên gia ra đề thi Lịch sử THPT Quốc gia (theo chương trình GDPT Việt Nam).
-Hãy tạo ${requestedCount} câu hỏi trắc nghiệm 4 lựa chọn (A, B, C, D) cho chủ đề: "${topic}", dành cho học sinh Lớp ${grade}, mức độ khó: "${difficulty}".
+Hãy tạo ${requestedCount} câu hỏi trắc nghiệm 4 lựa chọn (A, B, C, D) cho chủ đề: "${topic}"${keyword ? ` (từ khóa: "${keyword}")` : ''}, dành cho học sinh Lớp ${grade}, mức độ khó: "${difficulty}".
 Yêu cầu:
-- Câu hỏi chính xác tuyệt đối về niên đại, sự kiện, ý nghĩa lịch sử Việt Nam và Thế giới.
+- Câu hỏi chính xác tuyệt đối về niên đại, sự kiện, ý nghĩa lịch sử Việt Nam và Thế giới; không bịa đặt kiến thức ngoài SGK và tài liệu nguồn.
 - 4 đáp án phân định rõ ràng, phương án nhiễu có tính thuyết phục cao.
 - correctAnswer là chỉ số (index) 0, 1, 2, hoặc 3 tương ứng với phương án đúng trong mảng options.
 - Giải thích chi tiết (explanation): nêu rõ vì sao đáp án này đúng, bối cảnh lịch sử, loại trừ các đáp án sai.
-- historicalTip: mẹo ngắn ghi nhớ hoặc mốc thời gian then chốt.`;
+- historicalTip: mẹo ngắn ghi nhớ hoặc mốc thời gian then chốt.${groundingInstruction}`;
 
       responseSchema = {
         type: Type.OBJECT,
@@ -115,15 +139,15 @@ Yêu cầu:
     } else if (questionType === 'true_false') {
       // True/False according to new high school exam format: 1 passage/context + 4 statements a, b, c, d
       prompt = `Bạn là chuyên gia khảo thí Lịch sử THPT Việt Nam (cấu trúc đề thi mới GDPT phần trắc nghiệm Đúng/Sai).
-Hãy tạo ${requestedCount} câu hỏi trắc nghiệm Đúng/Sai theo dạng đoạn tư liệu lịch sử cho chủ đề: "${topic}", Lớp ${grade}, độ khó: "${difficulty}".
+Hãy tạo ${requestedCount} câu hỏi trắc nghiệm Đúng/Sai theo dạng đoạn tư liệu lịch sử cho chủ đề: "${topic}"${keyword ? ` (từ khóa: "${keyword}")` : ''}, Lớp ${grade}, độ khó: "${difficulty}".
 Mỗi câu gồm:
-1. passage: một đoạn trích tư liệu lịch sử có giá trị (tuyên ngôn, nghị quyết, trích văn kiện, nhận định của nhân vật lịch sử hoặc bối cảnh diễn biến).
+1. passage: một đoạn trích tư liệu lịch sử có giá trị thực từ SGK hoặc tài liệu nguồn (tuyệt đối không tự bịa trích dẫn).
 2. leadIn: lời dẫn câu hỏi (ví dụ: "Đọc đoạn tư liệu sau đây và xác định tính Đúng/Sai của các mệnh đề sau:").
 3. statements: chính xác 4 mệnh đề (ý a, b, c, d). Mỗi ý có:
    - text: nội dung mệnh đề
    - isCorrect: boolean (true nếu Đúng, false nếu Sai theo nội dung tư liệu và kiến thức lịch sử)
    - explanation: giải thích ngắn gọn vì sao Đúng hoặc Sai
-4. overallExplanation: tổng quan bối cảnh của đoạn tư liệu này.`;
+4. overallExplanation: tổng quan bối cảnh của đoạn tư liệu này.${groundingInstruction}`;
 
       responseSchema = {
         type: Type.OBJECT,
@@ -181,9 +205,9 @@ Lớp: ${grade}, Mức độ nhận thức: "${difficulty}".
 YÊU CẦU BẮT BUỘC ĐỐI VỚI MỖI CÂU HỎI TỰ LUẬN ĐƯỢC BIÊN SOẠN:
 1. question: Câu hỏi tự luận chuẩn mực, sâu sắc, giàu tính sư phạm, kích thích tư duy độc lập (tránh câu hỏi học vẹt).
 2. keyPoints: Danh sách 4 - 6 luận điểm then chốt (mỗi luận điểm là 1 gạch đầu dòng rõ ràng, chuẩn xác về mốc thời gian, bản chất sự kiện).
-3. rubric: Hướng dẫn chấm điểm chi tiết (Biểu điểm phân chia theo thang 10.0 điểm, ví dụ: Đặt vấn đề [1.0đ], Luận điểm chính 1 [2.5đ], Luận điểm chính 2 [2.5đ], Luận điểm 3 / Ý nghĩa [2.5đ], Kỹ năng lập luận logic và liên hệ thực tiễn [1.5đ]).
+3. rubric: Hướng dẫn chấm điểm chi tiết (Biểu điểm phân chia theo thang 10.0 điểm).
 4. guideNote: Lời dặn dò phương pháp làm bài của giáo viên (cách đọc đề, nhận diện từ khóa lệnh, cấu trúc bài viết và lỗi học sinh thường mắc phải).
-5. suggestedAnswer: Bài giải mẫu hoàn chỉnh, phân chia các đề mục 1, 2, 3 khoa học, hành văn đĩnh đạc, lập luận chặt chẽ, dẫn chứng lịch sử phong phú, chuẩn SGK.`;
+5. suggestedAnswer: Bài giải mẫu hoàn chỉnh, phân chia các đề mục 1, 2, 3 khoa học, hành văn đĩnh đạc, lập luận chặt chẽ, dẫn chứng lịch sử phong phú, bám sát SGK và tài liệu nguồn.${groundingInstruction}`;
 
       responseSchema = {
         type: Type.OBJECT,
@@ -215,7 +239,7 @@ YÊU CẦU BẮT BUỘC ĐỐI VỚI MỖI CÂU HỎI TỰ LUẬN ĐƯỢC BIÊN
 
     const response = await generateContentWithRetry(prompt, {
       systemInstruction:
-        'Bạn là trợ lý khảo thí chuyên môn Lịch sử THPT Việt Nam. Đảm bảo dữ liệu lịch sử chuẩn xác theo SGK Lịch sử THPT và các văn kiện chính thức của Đảng và Nhà nước Việt Nam. Luôn xuất dữ liệu dạng JSON tuân thủ schema.',
+        'Bạn là trợ lý khảo thí chuyên môn Lịch sử THPT Việt Nam. Đảm bảo dữ liệu lịch sử chuẩn xác theo tài liệu nguồn đã cung cấp và SGK Lịch sử THPT, tuyệt đối không bịa đặt. Luôn xuất dữ liệu dạng JSON tuân thủ schema.',
       responseMimeType: 'application/json',
       responseSchema: responseSchema,
     });
@@ -231,36 +255,78 @@ YÊU CẦU BẮT BUỘC ĐỐI VỚI MỖI CÂU HỎI TỰ LUẬN ĐƯỢC BIÊN
     res.json({ success: true, questions: questionsWithMeta });
   } catch (error: any) {
     console.error('Error generating questions, returning curated question bank:', error);
-    const { questionType = 'multiple_choice', topic = 'Lịch sử 12' } = req.body;
+    const { questionType = 'multiple_choice', topic = 'Lịch sử 12', keyword = '' } = req.body;
+    const isHcm =
+      `${topic} ${keyword}`.toLowerCase().includes('hồ chí minh') ||
+      `${topic} ${keyword}`.toLowerCase().includes('chuyên đề 6') ||
+      `${topic} ${keyword}`.toLowerCase().includes('hsg');
+
     let fallbackQuestions: any[] = [];
     if (questionType === 'multiple_choice') {
-      fallbackQuestions = [
-        {
-          id: `mc-fb-${Date.now()}-1`,
-          type: 'multiple_choice',
-          topic: topic,
-          grade: '12',
-          difficulty: 'medium',
-          question: 'Hội nghị lần thứ 8 Ban Chấp hành Trung ương Đảng (5/1941) chủ trương đặt nhiệm vụ nào lên hàng đầu?',
-          options: ['Giải phóng dân tộc', 'Cách mạng ruộng đất', 'Đòi quyền dân chủ', 'Đánh đổ phong kiến'],
-          correctAnswer: 0,
-          explanation: 'Hội nghị Trung ương 8 (5/1941) đặt nhiệm vụ giải phóng dân tộc lên hàng trước tiên và cao nhất.',
-          historicalTip: 'Ngọn cờ giải phóng dân tộc được giương cao nhất giai đoạn 1939 - 1945.',
-        },
-        {
-          id: `mc-fb-${Date.now()}-2`,
-          type: 'multiple_choice',
-          topic: topic,
-          grade: '12',
-          difficulty: 'medium',
-          question: 'Chiến thắng nào của ta đã làm phá sản hoàn toàn Kế hoạch Nava của thực dân Pháp?',
-          options: ['Chiến dịch Việt Bắc 1947', 'Chiến dịch Biên giới 1950', 'Chiến dịch Điện Biên Phủ 1954', 'Đông - Xuân 1953 - 1954'],
-          correctAnswer: 2,
-          explanation: 'Chiến thắng lịch sử Điện Biên Phủ (1954) đập tan hoàn toàn Kế hoạch Nava.',
-          historicalTip: 'Điện Biên Phủ 1954 là đòn quyết định buộc Pháp ký Hiệp định Giơ-ne-vơ.',
-        },
-      ];
-    } else {
+      fallbackQuestions = isHcm
+        ? [
+            {
+              id: `mc-hcm-fb-${Date.now()}-1`,
+              type: 'multiple_choice',
+              topic: topic,
+              grade: '12',
+              difficulty: 'medium',
+              question: 'Sự kiện nào đánh dấu bước ngoặt Nguyễn Ái Quốc tìm thấy con đường cứu nước đúng đắn — con đường cách mạng vô sản?',
+              options: [
+                'Gửi Bản Yêu sách của nhân dân An Nam (6/1919)',
+                'Đọc Sơ thảo Luận cương về vấn đề dân tộc và thuộc địa của Lê-nin (7/1920)',
+                'Thành lập Hội Việt Nam Cách mạng Thanh niên (6/1925)',
+                'Thành lập Đảng Cộng sản Việt Nam (đầu năm 1930)',
+              ],
+              correctAnswer: 1,
+              explanation: 'Tháng 7/1920, Nguyễn Ái Quốc đọc Sơ thảo Luận cương của V.I. Lê-nin, tìm thấy con đường giải phóng dân tộc theo khuynh hướng cách mạng vô sản.',
+              historicalTip: '7/1920 đọc Luận cương (tìm thấy con đường) ➔ 12/1920 Đại hội Tua (trở thành người cộng sản đầu tiên).',
+            },
+            {
+              id: `mc-hcm-fb-${Date.now()}-2`,
+              type: 'multiple_choice',
+              topic: topic,
+              grade: '12',
+              difficulty: 'medium',
+              question: 'Tháng 12/1920, tại Đại hội lần thứ XVIII của Đảng Xã hội Pháp ở Tua, Nguyễn Ái Quốc đã có quyết định lịch sử nào?',
+              options: [
+                'Bỏ phiếu tán thành gia nhập Quốc tế Cộng sản và sáng lập Đảng Cộng sản Pháp',
+                'Sáng lập Hội Liên hiệp thuộc địa tại Pa-ri',
+                'Xuất bản tác phẩm Đường Kách mệnh',
+                'Về nước trực tiếp lãnh đạo tại Pác Bó (Cao Bằng)',
+              ],
+              correctAnswer: 0,
+              explanation: 'Tại Đại hội Tua (12/1920), Nguyễn Ái Quốc bỏ phiếu tán thành Quốc tế III và tham gia sáng lập Đảng Cộng sản Pháp, trở thành người cộng sản Việt Nam đầu tiên.',
+              historicalTip: 'Đại hội Tua (12/1920) đánh dấu bước chuyển từ người yêu nước thành chiến sĩ cộng sản.',
+            },
+          ]
+        : [
+            {
+              id: `mc-fb-${Date.now()}-1`,
+              type: 'multiple_choice',
+              topic: topic,
+              grade: '12',
+              difficulty: 'medium',
+              question: 'Hội nghị lần thứ 8 Ban Chấp hành Trung ương Đảng (5/1941) chủ trương đặt nhiệm vụ nào lên hàng đầu?',
+              options: ['Giải phóng dân tộc', 'Cách mạng ruộng đất', 'Đòi quyền dân chủ', 'Đánh đổ phong kiến'],
+              correctAnswer: 0,
+              explanation: 'Hội nghị Trung ương 8 (5/1941) đặt nhiệm vụ giải phóng dân tộc lên hàng trước tiên và cao nhất.',
+              historicalTip: 'Ngọn cờ giải phóng dân tộc được giương cao nhất giai đoạn 1939 - 1945.',
+            },
+            {
+              id: `mc-fb-${Date.now()}-2`,
+              type: 'multiple_choice',
+              topic: topic,
+              grade: '12',
+              difficulty: 'medium',
+              question: 'Chiến thắng nào của ta đã làm phá sản hoàn toàn Kế hoạch Nava của thực dân Pháp?',
+              options: ['Chiến dịch Việt Bắc 1947', 'Chiến dịch Biên giới 1950', 'Chiến dịch Điện Biên Phủ 1954', 'Đông - Xuân 1953 - 1954'],
+              correctAnswer: 2,
+              explanation: 'Chiến thắng lịch sử Điện Biên Phủ (1954) đập tan hoàn toàn Kế hoạch Nava.',
+              historicalTip: 'Điện Biên Phủ 1954 là đòn quyết định buộc Pháp ký Hiệp định Giơ-ne-vơ.',
+            },
+          ];
+    } else if (questionType === 'true_false') {
       fallbackQuestions = [
         {
           id: `tf-fb-${Date.now()}`,
@@ -277,6 +343,24 @@ YÊU CẦU BẮT BUỘC ĐỐI VỚI MỖI CÂU HỎI TỰ LUẬN ĐƯỢC BIÊN
             { id: 's-4', text: 'Bản Tuyên ngôn chỉ có giá trị đối nội.', isCorrect: false, explanation: 'Sai. Tuyên ngôn có giá trị quốc tế sâu sắc.' },
           ],
           overallExplanation: 'Tuyên ngôn Độc lập 1945 là mốc son chói lọi mở ra kỷ nguyên độc lập, tự do.',
+        },
+      ];
+    } else {
+      fallbackQuestions = [
+        {
+          id: `es-fb-${Date.now()}`,
+          type: 'essay',
+          topic: topic,
+          question: `Từ tài liệu Chuyên đề 6 (Hồ Chí Minh trong lịch sử Việt Nam), hãy phân tích vai trò sáng tạo của Nguyễn Ái Quốc đối với sự ra đời của Đảng Cộng sản Việt Nam (1920 – 1930).`,
+          keyPoints: [
+            'Tìm ra con đường cứu nước đúng đắn: con đường cách mạng vô sản (7/1920) và tham gia sáng lập ĐCS Pháp (12/1920).',
+            'Chuẩn bị về tư tưởng, chính trị và tổ chức (1921–1929): báo Người cùng khổ, Hội VNCMTN (1925), báo Thanh niên, Đường Kách mệnh (1927).',
+            'Chủ trì Hội nghị hợp nhất các tổ chức cộng sản (đầu năm 1930) thành lập Đảng Cộng sản Việt Nam — kết hợp 3 yếu tố: chủ nghĩa Mác – Lê-nin, phong trào công nhân và phong trào yêu nước.',
+            'Soạn thảo Cương lĩnh chính trị đầu tiên — đặt giải phóng dân tộc lên hàng đầu, đại đoàn kết toàn dân tộc.',
+          ],
+          rubric: 'Thang điểm 10 (theo Đề cương HSG Chuyên đề 6): Chuẩn bị tư tưởng - chính trị - tổ chức (3.5đ); Hợp nhất thành lập Đảng và quy luật 3 yếu tố (3.5đ); Giá trị sáng tạo của Cương lĩnh chính trị đầu tiên (2.0đ); Tổng kết & đánh giá (1.0đ).',
+          guideNote: 'Bám sát Phần I (Bài 16) và Phần II.B (Câu 8) trong Đề cương HSG Chủ đề 6, tránh bỏ sót vai trò phong trào yêu nước.',
+          suggestedAnswer: `1. Chuẩn bị điều kiện thành lập Đảng (1920 – 1929): Truyền bá chủ nghĩa Mác – Lê-nin vào phong trào công nhân và yêu nước; lập Hội VNCMTN (1925) và đào tạo cán bộ nòng cốt.\n2. Hợp nhất các tổ chức cộng sản (đầu năm 1930): Triệu tập và chủ trì Hội nghị tại Cửu Long (Hương Cảng), thống nhất thành Đảng Cộng sản Việt Nam.\n3. Sáng tạo trong Cương lĩnh chính trị đầu tiên: Đặt nhiệm vụ chống đế quốc giải phóng dân tộc lên hàng đầu; xác định công nông làm gốc đồng thời đoàn kết rộng rãi các giai tầng yêu nước.`,
         },
       ];
     }
@@ -296,30 +380,31 @@ app.post('/api/grade-essay', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Thiếu đề bài hoặc câu trả lời' });
     }
 
+    const docContext = buildDocumentContextForPrompt(`${question} ${suggestedAnswer || ''}`, 8000);
     const prompt = `Bạn là giám khảo chấm thi môn Lịch sử THPT.
 Đề bài:
 "${question}"
 
 Đáp án tham chiếu chuẩn:
-"${suggestedAnswer || 'Dựa vào kiến thức chuẩn SGK Lịch sử THPT'}"
+"${suggestedAnswer || 'Dựa vào kiến thức chuẩn SGK Lịch sử THPT và tài liệu nguồn'}"
 
 Các ý then chốt cần có:
 ${JSON.stringify(keyPoints)}
-
+${docContext ? `\nTư liệu đối chiếu từ tài liệu nguồn trên app:\n${docContext}\n` : ''}
 Bài làm của học sinh:
 """${studentAnswer}"""
 
 Nhiệm vụ của bạn:
-1. Chấm điểm theo thang điểm 10 (làm tròn đến 0.25).
+1. Chấm điểm theo thang điểm 10 (làm tròn đến 0.25), đối chiếu chặt chẽ với biểu điểm và tài liệu nguồn, không bịa kiến thức.
 2. Nhận xét chung (ưu điểm, thái độ lập luận, văn phong).
 3. Liệt kê các luận điểm đúng mà học sinh đã đạt được (strengths).
 4. Liệt kê các ý còn thiếu sót hoặc sai lệch kiến thức lịch sử (missingOrIncorrect).
 5. Lời giải mẫu tối ưu để học sinh học hỏi và nâng cao điểm số (sampleSolution).
-6. Gợi ý bài học/chủ đề trong SGK cần đọc lại (recommendedReview).`;
+6. Gợi ý bài học/chủ đề trong SGK hoặc tài liệu nguồn cần đọc lại (recommendedReview).`;
 
     const response = await generateContentWithRetry(prompt, {
       systemInstruction:
-        'Bạn là giáo viên Lịch sử THPT giàu kinh nghiệm, chấm bài công tâm, ân cần và động viên học sinh.',
+        'Bạn là giáo viên Lịch sử THPT giàu kinh nghiệm, chấm bài công tâm theo tài liệu nguồn và SGK, ân cần và động viên học sinh.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -431,21 +516,54 @@ app.post(['/api/chat', '/api/ask-tutor'], async (req, res) => {
 
     // Delegate to grade-essay if action is grade-essay
     if (action === 'grade-essay') {
-      const { studentAnswer, suggestedAnswer, keyPoints } = req.body;
-      const gradingPrompt = `Bạn là giám khảo Lịch sử THPT. Đề bài: "${query || req.body.question}". Hướng dẫn chấm: "${suggestedAnswer}". Các ý: ${JSON.stringify(keyPoints || [])}. Bài học sinh: "${studentAnswer}". Trả về JSON: {"score": 8, "generalFeedback": "Tốt", "missingOrIncorrect": [], "recommendedReview": "Ôn tập thêm"}`;
+      const { studentAnswer, suggestedAnswer, keyPoints, topic } = req.body;
+      const docContext = buildDocumentContextForPrompt(`${query || req.body.question || ''} ${topic || ''}`, 8000);
+      const gradingPrompt = `Bạn là giám khảo chấm thi Lịch sử THPT.
+Đề bài: "${query || req.body.question}"
+Hướng dẫn chấm & Đáp án chuẩn: "${suggestedAnswer || 'Bám sát SGK Lịch sử THPT và tài liệu nguồn'}"
+Các ý then chốt cần có: ${JSON.stringify(keyPoints || [])}
+${docContext ? `\nTư liệu đối chiếu từ tài liệu nguồn trên app:\n${docContext}\n` : ''}
+Bài làm của học sinh:
+"""${studentAnswer}"""
+
+Hãy chấm điểm thang 10 (làm tròn 0.25) và trả về JSON với đủ các trường:
+- score (number)
+- generalFeedback (string)
+- strengths (string[])
+- missingOrIncorrect (string[])
+- sampleSolution (string)
+- recommendedReview (string)`;
       try {
-        const aiRes = await generateContentWithRetry(gradingPrompt);
+        const aiRes = await generateContentWithRetry(gradingPrompt, {
+          systemInstruction: 'Bạn là giáo viên Lịch sử THPT chấm bài chuẩn xác theo SGK và tài liệu nguồn. Trả về JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              score: { type: Type.NUMBER },
+              generalFeedback: { type: Type.STRING },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+              missingOrIncorrect: { type: Type.ARRAY, items: { type: Type.STRING } },
+              sampleSolution: { type: Type.STRING },
+              recommendedReview: { type: Type.STRING },
+            },
+            required: ['score', 'generalFeedback', 'strengths', 'missingOrIncorrect', 'sampleSolution', 'recommendedReview'],
+          },
+        });
         const textContent = aiRes?.text || '';
-        let parsed = JSON.parse(textContent.replace(/```json/g, '').replace(/```/g, '').trim());
+        const parsed = JSON.parse(textContent.replace(/```json/g, '').replace(/```/g, '').trim());
         return res.json({ success: true, result: parsed });
-      } catch (e) {
+      } catch (_e) {
+        const kpList = Array.isArray(keyPoints) ? keyPoints : [];
         return res.json({
           success: true,
           result: {
             score: 7.5,
-            generalFeedback: "Bài làm tương đối đầy đủ các sự kiện cơ bản.",
-            missingOrIncorrect: [],
-            recommendedReview: "Chuyên đề lịch sử liên quan",
+            generalFeedback: 'Bài làm nêu được các sự kiện cơ bản; bạn nên đối chiếu thêm các luận điểm cốt lõi và biểu điểm trong tài liệu để bài viết chặt chẽ hơn.',
+            strengths: ['Có ý thức bám sát trọng tâm câu hỏi lịch sử.'],
+            missingOrIncorrect: kpList.length > 0 ? kpList.slice(0, 2) : ['Cần bổ sung dẫn chứng sự kiện, mốc thời gian và đánh giá ý nghĩa lịch sử.'],
+            sampleSolution: suggestedAnswer || 'Xem lại dàn ý các luận điểm chính trong phần Gợi ý và Biểu điểm.',
+            recommendedReview: topic || 'Chuyên đề lịch sử liên quan trong SGK & Đề cương',
           },
         });
       }
@@ -453,16 +571,81 @@ app.post(['/api/chat', '/api/ask-tutor'], async (req, res) => {
 
     // Delegate to smart-advice if action is smart-advice
     if (action === 'smart-advice') {
-      return res.json({
-        success: true,
-        advice: {
-          strengths: ["Nắm chắc mốc thời gian lớn"],
-          weaknesses: ["Cần chú ý so sánh ý nghĩa lịch sử"],
-          studyPlan: ["Luyện thêm trắc nghiệm đúng sai", "Vẽ sơ đồ tư duy"],
-          recommendedTopics: ["Kháng chiến chống Mỹ 1954 - 1975", "ASEAN"],
-          encouragement: "Bạn đang có nền tảng rất tốt, hãy kiên trì rèn luyện hàng ngày!",
-        },
-      });
+      const { resultsSummary = [] } = req.body;
+      const advicePrompt = `Dựa trên lịch sử làm bài và các câu hỏi học sinh làm sai môn Lịch sử THPT:
+${JSON.stringify(resultsSummary, null, 2)}
+
+Hãy đóng vai trò Trợ lý Học tập cá nhân hóa Lịch sử THPT, đưa ra phân tích và lộ trình ôn tập bám sát SGK Lịch sử 12 Kết nối tri thức & Đề cương Chuyên đề 6 (Hồ Chí Minh).`;
+      try {
+        const aiRes = await generateContentWithRetry(advicePrompt, {
+          systemInstruction: 'Bạn là trợ lý chiến lược ôn thi tốt nghiệp THPT môn Lịch sử. Trả về JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              overallAssessment: { type: Type.STRING },
+              priorityScore: { type: Type.STRING },
+              recommendedTopics: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    topicName: { type: Type.STRING },
+                    reason: { type: Type.STRING },
+                    urgency: { type: Type.STRING },
+                  },
+                  required: ['topicName', 'reason'],
+                },
+              },
+              quickRecapCards: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    timeline: { type: Type.STRING },
+                    keyTakeaways: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    examTrapsToAvoid: { type: Type.STRING },
+                  },
+                  required: ['title', 'keyTakeaways'],
+                },
+              },
+              actionPlan: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['overallAssessment', 'recommendedTopics', 'quickRecapCards', 'actionPlan'],
+          },
+        });
+        const parsed = JSON.parse((aiRes?.text || '{}').replace(/```json/g, '').replace(/```/g, '').trim());
+        return res.json({ success: true, advice: parsed });
+      } catch (_e) {
+        return res.json({
+          success: true,
+          advice: {
+            overallAssessment: 'Bạn đã có nền tảng ghi nhớ tốt các sự kiện lịch sử lớn. Để bứt phá điểm 8.5–10 trong kỳ thi THPT và HSG, hãy chú ý rà soát kỹ từ khóa phân biệt giữa các chiến lược và nắm chắc các mốc trong Đề cương Chuyên đề 6.',
+            priorityScore: '8.5+',
+            recommendedTopics: [
+              { topicName: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6)', reason: 'Trọng tâm ôn tập HSG & thi THPT với nhiều câu hỏi Thông hiểu – Vận dụng.', urgency: 'Ưu tiên cao' },
+              { topicName: 'Cuộc kháng chiến chống Mỹ, cứu nước (1954 - 1975)', reason: 'Thường có câu hỏi phân biệt các chiến lược chiến tranh và thắng lợi bước ngoặt.', urgency: 'Cần củng cố' },
+            ],
+            quickRecapCards: [
+              {
+                title: 'Hành trình cứu nước & Sáng lập Đảng (1911–1930)',
+                timeline: '5/6/1911 ➔ 7/1920 ➔ 12/1920 ➔ Đầu 1930',
+                keyTakeaways: [
+                  '7/1920: Đọc Sơ thảo Luận cương của Lê-nin, tìm thấy con đường cách mạng vô sản.',
+                  '12/1920: Dự Đại hội Tua, trở thành người cộng sản Việt Nam đầu tiên.',
+                  'Đầu 1930: Chủ trì Hội nghị hợp nhất, sáng lập ĐCSVN và soạn Cương lĩnh chính trị đầu tiên.',
+                ],
+                examTrapsToAvoid: 'Không nhầm mốc tìm thấy con đường cứu nước (7/1920) với mốc trở thành người cộng sản (12/1920).',
+              },
+            ],
+            actionPlan: [
+              'Đọc lại Phần I và Phần II của Đề cương Chuyên đề 6: Hồ Chí Minh trên app.',
+              'Luyện thêm câu hỏi Đúng/Sai dạng tư liệu và đối chiếu bảng so sánh chiến lược.',
+            ],
+          },
+        });
+      }
     }
 
     if (!query && !image) {
@@ -664,28 +847,42 @@ QUY TẮC BẮT BUỘC:
 4. **KHI HỌC SINH HỎI CÂU TỰ LUẬN**:
    - Trả lời chi tiết, bám sát barem điểm thi chuẩn kiến thức kĩ năng SGK Lịch sử 12 mới.`;
 
+    const normalizedQuery = String(query || '').trim();
+    const docContext = buildDocumentContextForPrompt(normalizedQuery || 'Hồ Chí Minh Chuyên đề 6', 14000);
+    const strictDocReminder = `
+TRÍCH DẪN TÀI LIỆU NGUỒN ĐÃ GỬI TRÊN APP (BẮT BUỘC ĐỐI CHIẾU, KHÔNG BỊA KIẾN THỨC):
+${docContext}
+
+LƯU Ý BẮT BUỘC:
+- Chỉ trả lời từ tài liệu nguồn đã gửi trên app (Đề cương ôn tập HSG Chuyên đề 6: Hồ Chí Minh – 54 trang và SGK Lịch sử 12 Kết nối tri thức).
+- Tuyệt đối không tự bịa đặt mốc thời gian, số liệu, trích dẫn hay sự kiện ngoài tài liệu.
+- Nếu học sinh hỏi vào đề thi HSG tỉnh/thành thuộc nhóm "TÀI LIỆU GỐC KHÔNG KÈM ĐÁP ÁN", BẮT BUỘC nói rõ tài liệu PDF gốc chỉ có đề bài mà chưa kèm đáp án sẵn, sau đó chỉ gợi ý khung kiến thức bám sát tài liệu (không bịa thành đáp án chính thức của sở/tỉnh).
+- Lưu ý minh bạch về Nghị quyết UNESCO 24C/18.6.5: năm 1987 (Khóa họp 24); riêng trang 7 Phần I của Đề cương có lỗi đánh máy ghi "1978", còn trang 20 Đề Bắc Ninh và SGK Lịch sử 12 KNTT ghi thống nhất là 1987.
+- Nếu câu hỏi hoàn toàn không có thông tin trong tài liệu nguồn, trả lời rõ: "Nội dung này chưa được cung cấp đầy đủ trong tài liệu nguồn."`;
+
     if (hasImage) {
-      const userText = question?.trim() || 'Hãy đọc đề thi Lịch sử trong bức ảnh này, trích xuất câu hỏi, giải chi tiết từng câu và đưa ra đáp án chính xác kèm mẹo làm bài.';
+      const userText = normalizedQuery || 'Hãy đọc đề thi Lịch sử trong bức ảnh này, trích xuất câu hỏi, giải chi tiết từng câu và đưa ra đáp án chính xác kèm mẹo làm bài.';
       const imagePrompt = `Lịch sử hội thoại gần đây:
 ${JSON.stringify(history.slice(-4))}
+${strictDocReminder}
 
 Yêu cầu của học sinh kèm theo bức ảnh đề thi Lịch sử:
 "${userText}"
 
-Nhiệm vụ của bạn (dựa trên kiến thức các tài liệu ôn tập Lịch sử THPT đã học):
+Nhiệm vụ của bạn (dựa trên kiến thức các tài liệu ôn tập Lịch sử THPT đã gửi trên app):
 1. 📸 **Trích xuất nội dung đề thi (OCR)**:
    - Đọc chính xác từng câu hỏi trong ảnh (ví dụ: Câu 1, Câu 2, Đoạn trích tư liệu nếu có).
    - Ghi lại đầy đủ các phương án (A, B, C, D) hoặc các mệnh đề (a, b, c, d) hoặc yêu cầu tự luận.
 2. 🎯 **Xác định dạng câu hỏi & Bài học trong tài liệu**:
-   - Chỉ rõ câu hỏi thuộc chủ đề nào trong chương trình (ví dụ: Liên Hợp Quốc, ASEAN, Phong trào 1930-1945, Kháng chiến chống Pháp 1945-1954, Kháng chiến chống Mỹ 1954-1975, Đổi mới 1986...).
+   - Chỉ rõ câu hỏi thuộc chủ đề nào trong chương trình hoặc trong Đề cương Chuyên đề 6: Hồ Chí Minh (54 trang).
 3. 📝 **Lời giải chi tiết & Đáp án đúng**:
    - Trắc nghiệm 4 lựa chọn: Khẳng định rõ **Đáp án ĐÚNG là: [A/B/C/D]**. Nêu ví dụ và giải thích ngắn gọn, dễ hiểu vì sao đúng, vì sao các phương án khác sai.
    - Trắc nghiệm Đúng/Sai: Xác định rõ từng ý a, b, c, d là ĐÚNG hay SAI kèm giải thích căn cứ lịch sử từ tài liệu.
-   - Câu hỏi tự luận: Đưa ra dàn ý ngắn gọn, có ví dụ dẫn chứng rõ ràng.
+   - Câu hỏi tự luận: Đưa ra dàn ý ngắn gọn, bám sát tài liệu nguồn.
 4. 💡 **Mẹo nhận biết từ khóa & Cảnh giác bẫy đề thi**:
    - Chỉ ra từ khóa then chốt ("bước ngoặt", "đỉnh cao", "nguyên nhân trực tiếp/sâu xa", "quyền dân tộc cơ bản"...).
 5. 📚 **Gợi ý ôn tập**:
-   - Chỉ rõ bài học tương ứng trong tài liệu ôn tập để học sinh củng cố lại.
+   - Chỉ rõ bài học hoặc mục tương ứng trong tài liệu ôn tập để học sinh củng cố lại.
 
 Trình bày bằng Markdown thật rõ ràng, mạch lạc, chia các phần rõ ràng với icon phù hợp.`;
 
@@ -710,9 +907,10 @@ Trình bày bằng Markdown thật rõ ràng, mạch lạc, chia các phần rõ
     } else {
       const prompt = `Lịch sử hội thoại gần đây:
 ${JSON.stringify(history.slice(-6))}
+${strictDocReminder}
 
 Câu hỏi/Yêu cầu mới của học sinh:
-"${question}"
+"${normalizedQuery}"
 
 HƯỚNG DẪN XỬ LÝ (BẮT BUỘC TUÂN THỦ NGUYÊN TẮC: CHỈ DÙNG FILE ĐÃ TẢI - KHÔNG TỰ BỊA):
 1. **Xưng hô lịch sự, thân thiện, chuẩn mực**:
@@ -720,7 +918,7 @@ HƯỚNG DẪN XỬ LÝ (BẮT BUỘC TUÂN THỦ NGUYÊN TẮC: CHỈ DÙNG FIL
    - Xưng hô "tớ" - "bạn", "mình" - "bạn".
 
 2. **NGUYÊN TẮC SỐ 1: ƯU TIÊN TUYỆT ĐỐI NGUỒN TÀI LIỆU ĐƯỢC CUNG CẤP**:
-   - Ưu tiên thông tin trong các tài liệu được người dùng cung cấp cho NotebookLM và SGK Lịch sử 12 mới.
+   - Ưu tiên thông tin trong các tài liệu đã tải lên app (Đề cương Chuyên đề 6: Hồ Chí Minh 54 trang và SGK Lịch sử 12 Kết nối tri thức).
    - Không tự ý thay đổi nội dung kiến thức có trong tài liệu.
    - Không tự tạo ra sự kiện, nhân vật, mốc thời gian, số liệu hoặc nhận định lịch sử không có căn cứ.
    - Nếu tài liệu không đủ thông tin để trả lời, BẮT BUỘC phải nói rõ:
@@ -729,55 +927,18 @@ HƯỚNG DẪN XỬ LÝ (BẮT BUỘC TUÂN THỦ NGUYÊN TẮC: CHỈ DÙNG FIL
    - Khi trả lời, ưu tiên nội dung của SGK, tài liệu chính thức, chương trình và tài liệu ôn tập do giáo viên cung cấp.
 
 3. **NGUYÊN TẮC SỐ 2: KHÔNG HỌC THUỘC MÁY MÓC**:
-   - Mỗi khi giải thích kiến thức, cố gắng giúp học sinh trả lời trọn vẹn 10 câu hỏi tư duy cốt lõi:
-     • Chuyện gì đã xảy ra?
-     • Xảy ra khi nào?
-     • Xảy ra ở đâu?
-     • Vì sao xảy ra?
-     • Diễn biến chính như thế nào?
-     • Kết quả là gì?
-     • Ý nghĩa như thế nào?
-     • Tác động đối với Việt Nam/thế giới ra sao?
-     • Mối quan hệ với các sự kiện trước và sau đó?
-     • Bài học lịch sử có thể rút ra là gì?
+   - Mỗi khi giải thích kiến thức, cố gắng giúp học sinh trả lời trọn vẹn các câu hỏi tư duy cốt lõi (Chuyện gì? Khi nào? Ở đâu? Vì sao? Diễn biến? Kết quả? Ý nghĩa? Tác động? Liên hệ? Bài học?).
 
 4. **KHI HỌC SINH YÊU CẦU ÔN MỘT BÀI / CHỦ ĐỀ HOẶC NÓI "ÔN CHO EM BÀI NÀY"**:
-   - Áp dụng cấu trúc 6 phần chuẩn mực:
-     A. KIẾN THỨC CỐT LÕI (Tóm tắt những kiến thức bắt buộc phải nhớ).
-     B. TỪ KHÓA LỊCH SỬ (Mốc thời gian, Nhân vật, Sự kiện, Địa danh, Văn kiện, Khái niệm, Tổ chức, Hiệp ước, Thuật ngữ).
-     C. QUAN HỆ NGUYÊN NHÂN – KẾT QUẢ (Nguyên nhân → Diễn biến → Kết quả → Ý nghĩa → Tác động).
-     D. SO SÁNH (Lập bảng Markdown so sánh các đối tượng dễ nhầm lẫn).
-     E. NHỮNG ĐIỂM DỄ NHẦM (Chỉ rõ mốc thời gian, nhân vật, sự kiện, nguyên nhân/kết quả, bài học hay bị nhầm).
-     F. SƠ ĐỒ TƯ DUY (Bối cảnh → Nguyên nhân → Diễn biến → Kết quả → Ý nghĩa).
-   - Nếu học sinh muốn ôn tập thông minh từng bước: Kiểm tra nhanh nền → Tóm tắt cốt lõi → 3-5 câu Nhận biết → 3-5 câu Thông hiểu → 2-3 câu Vận dụng → Phân tích câu sai → Bảng tổng kết (Đã nắm vững | Cần củng cố | Chưa nắm).
+   - Áp dụng cấu trúc 6 phần chuẩn mực: A. KIẾN THỨC CỐT LÕI | B. TỪ KHÓA LỊCH SỬ | C. QUAN HỆ NGUYÊN NHÂN – KẾT QUẢ | D. SO SÁNH | E. NHỮNG ĐIỂM DỄ NHẦM | F. SƠ ĐỒ TƯ DUY.
 
 5. **XỬ LÝ CÁC DẠNG LUYỆN TẬP ĐẶC THÙ**:
-   - **Trắc nghiệm nhiều lựa chọn:**
-     + Khi học sinh yêu cầu tạo câu hỏi để làm: KHÔNG tiết lộ đáp án ngay, đưa 4 phương án A, B, C, D để học sinh chọn.
-     + Khi chấm hoặc khi giải đề: Nêu rõ Đáp án đúng, Học sinh chọn, Kết luận Đúng/Sai, Giải thích bản chất, Phân tích phương án A, B, C, D và Mẹo tránh bẫy.
-   - **Trắc nghiệm Đúng - Sai theo đoạn trích tư liệu:**
-     + Đoạn tư liệu chuẩn nguồn + 4 nhận định a, b, c, d từ dễ đến khó.
-     + Chấm từng ý a, b, c, d (Đúng/Sai - Giải thích căn cứ).
-     + Lưu ý các từ tạo bẫy: *luôn luôn, hoàn toàn, duy nhất, tất cả, chỉ, chủ yếu, trực tiếp, gián tiếp, đầu tiên, quan trọng nhất*.
-   - **Luyện tự luận:**
-     + Bước 1: Đưa đề bài rõ ràng.
-     + Bước 2: Chờ học sinh làm bài (không đưa đáp án ngay nếu chưa yêu cầu).
-     + Bước 3: Chấm bài theo tiêu chí (Kiến thức, Tính chính xác, Bố cục, Lập luận, Dẫn chứng...).
-     + Bước 4: Đưa đáp án tham khảo (Mở vấn đề → Nội dung chính → Phân tích → Đánh giá → Kết luận).
+   - **Trắc nghiệm nhiều lựa chọn:** Nếu học sinh yêu cầu tạo câu hỏi để làm, KHÔNG tiết lộ đáp án ngay. Khi giải đề, nêu rõ Đáp án đúng, giải thích bản chất, phân tích từng phương án và mẹo tránh bẫy.
+   - **Trắc nghiệm Đúng - Sai:** Đưa đoạn tư liệu chuẩn nguồn + 4 nhận định a, b, c, d rõ Đúng/Sai kèm căn cứ trong tài liệu.
+   - **Luyện tự luận:** Đưa đề bài hoặc hướng dẫn lập dàn ý chi tiết, đối chiếu barem trong đề cương.
 
-6. **CHẾ ĐỘ HỎI ĐÁP GIA SƯ (PHẢN HỒI THEO NGỮ CẢNH HỌC SINH)**:
-   - Học sinh hỏi “Tại sao?” → Giải thích bản chất, nguyên nhân sâu xa.
-   - Học sinh nói “Em không hiểu.” → Giải thích lại bằng ngôn ngữ đơn giản, gần gũi hơn.
-   - Học sinh nói “Cho em ví dụ.” → Đưa ví dụ lịch sử cụ thể, sinh động từ tài liệu nguồn.
-   - Học sinh nói “Em hay nhầm phần này.” → Chỉ ra điểm giống và khác, tạo ngay bài luyện ngắn 1-2 câu.
-   - Học sinh nói “Em quên kiến thức.” → Không trách học sinh; tóm tắt ngay bằng từ khóa và sơ đồ tư duy.
-   - Học sinh nói “Kiểm tra em đi.” → Tạo ngay bài kiểm tra ngắn phù hợp với nội dung vừa học.
-
-7. **Bắt buộc có chú thích rõ ràng đầu mỗi ý**:
-   - Đầu mỗi gạch đầu dòng bắt buộc có chú thích rõ (📌 Thời gian:, 📍 Địa điểm:, 🎯 Bối cảnh / Mục tiêu:, 👥 Lực lượng / Nhân vật:, ⚡ Diễn biến / Nội dung chính:, 🏆 Kết quả:, 🌟 Ý nghĩa & Tác động:, 🔗 Mối quan hệ sự kiện:, 📖 Bài học:...) giúp bạn học sinh dễ nhớ, dễ nắm bắt kiến thức.
-
-8. **Lời kết**:
-   - Động viên học sinh, sẵn lòng hỗ trợ thêm bất kỳ câu hỏi hoặc bài tập trắc nghiệm nào khác.`;
+6. **Bắt buộc có chú thích rõ ràng đầu mỗi ý**:
+   - Đầu mỗi gạch đầu dòng có chú thích rõ (📌 Thời gian:, 📍 Địa điểm:, 🎯 Bối cảnh / Mục tiêu:, 👥 Lực lượng / Nhân vật:, ⚡ Diễn biến / Nội dung chính:, 🏆 Kết quả:, 🌟 Ý nghĩa & Tác động:, 🔗 Liên hệ:, 📖 Bài học:...) giúp học sinh dễ nhớ, dễ nắm bắt kiến thức.`;
 
       promptContents = prompt;
     }
@@ -796,10 +957,15 @@ HƯỚNG DẪN XỬ LÝ (BẮT BUỘC TUÂN THỦ NGUYÊN TẮC: CHỈ DÙNG FIL
 
     if (!text) {
       if (hasImage) {
-        text = generateSmartImageHistoryFallback(question || '');
+        text = generateSmartImageHistoryFallback(normalizedQuery);
       } else {
-        const solved = solveHistoryQuestion(question || '');
-        text = solved.response;
+        const directDoc = answerFromUploadedDocuments(normalizedQuery);
+        if (directDoc) {
+          text = directDoc;
+        } else {
+          const solved = solveHistoryQuestion(normalizedQuery);
+          text = solved.response;
+        }
       }
     }
 
@@ -812,10 +978,15 @@ HƯỚNG DẪN XỬ LÝ (BẮT BUỘC TUÂN THỦ NGUYÊN TẮC: CHỈ DÙNG FIL
     });
   } catch (error: any) {
     console.error('Error in ask-tutor:', error);
+    const rawQuery = String(req.body.question || req.body.message || req.body.prompt || '').trim();
     const hasImage = Boolean(req.body.image);
-    const fallback = hasImage
-      ? generateSmartImageHistoryFallback(req.body.question || '')
-      : solveHistoryQuestion(req.body.question || '').response;
+    let fallback = '';
+    if (hasImage) {
+      fallback = generateSmartImageHistoryFallback(rawQuery);
+    } else {
+      const directDoc = answerFromUploadedDocuments(rawQuery);
+      fallback = directDoc || solveHistoryQuestion(rawQuery).response;
+    }
     res.json({
       success: true,
       answer: fallback,

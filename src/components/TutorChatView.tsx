@@ -24,6 +24,8 @@ import {
   ZoomIn,
   UploadCloud,
   FileQuestion,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 
 interface TutorChatViewProps {
@@ -59,22 +61,18 @@ export const TutorChatView: React.FC<TutorChatViewProps> = ({
         sender: 'assistant',
         content: `👋 **Xin chào bạn! Tớ là trợ lý của Thầy Dũng, bạn cần giúp gì mình sẵn lòng đồng hành cùng bạn ôn tập Lịch sử nhé.**
 
-Tớ hoạt động với tư duy và phương pháp của một giáo viên Lịch sử THPT giàu kinh nghiệm, đồng hành cùng bạn chinh phục kỳ thi tốt nghiệp THPT và các bài kiểm tra:
+Tớ hoạt động với tư duy và phương pháp của một giáo viên Lịch sử THPT giàu kinh nghiệm, đồng hành cùng bạn chinh phục kỳ thi tốt nghiệp THPT và kỳ thi Học sinh giỏi:
 
-📌 **2 NGUYÊN TẮC SỬ DỤNG TÀI LIỆU & ÔN TẬP:**
-* 🎯 **Nguyên tắc 1: Ưu tiên tuyệt đối nguồn tài liệu được cung cấp:**
-  - Bám sát 100% nội dung tài liệu nguồn và Sách giáo khoa Lịch sử 12 mới (bộ Kết nối tri thức với cuộc sống).
-  - Không tự ý thay đổi nội dung, không bịa đặt sự kiện, số liệu hay nhận định ngoài tài liệu. Nếu tài liệu chưa đủ thông tin, tớ sẽ thông báo rõ: *“Nội dung này chưa được cung cấp đầy đủ trong tài liệu nguồn.”*
-* 🧠 **Nguyên tắc 2: Không học thuộc máy móc:**
-  - Giúp bạn trả lời trọn vẹn 10 câu hỏi tư duy cốt lõi: *Chuyện gì xảy ra? Khi nào? Ở đâu? Vì sao xảy ra? Diễn biến chính? Kết quả? Ý nghĩa? Tác động? Quan hệ trước - sau? Bài học rút ra là gì?*
-* 🎯 **Luyện tập toàn diện 3 dạng bài thi:**
-  - *Trắc nghiệm nhiều lựa chọn (A, B, C, D)* kèm phân tích bẫy phương án sai.
-  - *Trắc nghiệm Đúng - Sai theo đoạn trích tư liệu lịch sử* chuẩn định dạng thi mới.
-  - *Câu hỏi Tự luận* có dàn ý, luận điểm và barem chấm điểm chi tiết.
-* 📊 **Phân hóa 3 mức độ:** Nhận biết 🟢 – Thông hiểu 🟡 – Vận dụng 🔴.
+📌 **NGUỒN TÀI LIỆU ĐÃ CẬP NHẬT TRÊN APP:**
+* 📄 **Đề cương ôn tập HSG – Chuyên đề 6: Hồ Chí Minh trong lịch sử Việt Nam (54 trang):** Gồm Phần I (Bài 15, 16, 17), Phần II (Thông hiểu, Vận dụng + Biểu điểm) và tuyển tập đề thi HSG các tỉnh.
+* 📚 **Sách giáo khoa Lịch sử 12 mới** *(bộ Kết nối tri thức với cuộc sống)*.
+
+🎯 **2 NGUYÊN TẮC BẮT BUỘC (KHÔNG BỊA KIẾN THỨC):**
+* **Ưu tiên tuyệt đối tài liệu trên app & SGK:** Trả lời bám sát sự kiện, mốc thời gian, biểu điểm trong tài liệu đã gửi. Với các đề HSG không kèm đáp án gốc, tớ sẽ báo rõ và gợi ý hướng phân tích từ Phần I & Phần II. Nếu tài liệu chưa đủ thông tin, tớ sẽ thông báo rõ: *“Nội dung này chưa được cung cấp đầy đủ trong tài liệu nguồn.”*
+* **Không học thuộc máy móc:** Giải đáp trọn vẹn bản chất sự kiện, nguyên nhân – kết quả, so sánh, bài học lịch sử và luyện đủ 3 dạng đề (Trắc nghiệm, Đúng/Sai tư liệu, Tự luận).
 * 📸 **Giải đề qua ảnh chụp:** Bạn có thể bấm nút **Tải ảnh đề** hoặc nhấn \`Ctrl + V\` để dán ảnh chụp đề thi nhé!
 
-Hôm nay bạn muốn củng cố chủ đề nào hay cần giải câu hỏi nào? Hãy nhắn cho tớ nhé!`,
+Hôm nay bạn muốn ôn Chuyên đề 6 (Hồ Chí Minh), giải đề HSG tỉnh nào hay cần giải câu hỏi nào? Hãy nhắn cho tớ nhé!`,
         timestamp: 'Vừa xong',
       },
     ];
@@ -115,6 +113,21 @@ Hôm nay bạn muốn củng cố chủ đề nào hay cần giải câu hỏi n
       actionType: 'upload_image',
     },
     {
+      label: 'Ôn Chuyên đề 6: Hồ Chí Minh (Đề cương 54 tr.)',
+      icon: <FileText className="w-3.5 h-3.5 text-red-700" />,
+      prompt: 'Tóm tắt trọng tâm Chuyên đề 6: Hồ Chí Minh trong lịch sử Việt Nam (Bài 15, 16, 17) đúng theo tài liệu Đề cương ôn tập HSG đã gửi trên app.',
+    },
+    {
+      label: 'Giải đề HSG: Dĩ bất biến, ứng vạn biến',
+      icon: <GraduationCap className="w-3.5 h-3.5 text-amber-700" />,
+      prompt: 'Dựa trên Đề cương HSG Chuyên đề 6 đã gửi trên app, hãy hướng dẫn chi tiết câu hỏi vận dụng về nguyên tắc "Dĩ bất biến, ứng vạn biến" (1945–1946) và liên hệ "ngoại giao cây tre Việt Nam".',
+    },
+    {
+      label: 'Tài liệu đã nạp trên app',
+      icon: <BookOpen className="w-3.5 h-3.5 text-emerald-600" />,
+      prompt: 'Tài liệu nào đã được gửi và cập nhật trên app để trợ lý đọc khi trả lời học sinh?',
+    },
+    {
       label: 'Ôn cho em bài này (Cấu trúc A-F)',
       icon: <BookOpen className="w-3.5 h-3.5 text-emerald-600" />,
       prompt: 'Ôn cho em bài Hội nghị I-an-ta và sự hình thành Trật tự hai cực (theo đầy đủ cấu trúc 6 phần: Kiến thức cốt lõi, Từ khóa lịch sử, Quan hệ nhân - quả, Bảng so sánh, Điểm dễ nhầm và Sơ đồ tư duy).',
@@ -133,11 +146,6 @@ Hôm nay bạn muốn củng cố chủ đề nào hay cần giải câu hỏi n
       label: 'Luyện tự luận (ra đề để em làm)',
       icon: <Layers className="w-3.5 h-3.5 text-purple-600" />,
       prompt: 'Hãy ra cho tớ 1 đề tự luận Lịch sử 12 rèn luyện tư duy phân tích mối quan hệ nhân quả hoặc so sánh. Đừng đưa đáp án ngay để tớ tự làm trước, sau đó chấm bài cho tớ nhé!',
-    },
-    {
-      label: 'Kiểm tra em đi',
-      icon: <Flame className="w-3.5 h-3.5 text-orange-600" />,
-      prompt: 'Kiểm tra em đi! Hãy tạo một bài kiểm tra nhanh gồm 4 câu trắc nghiệm bao quát các chủ đề trọng tâm để em làm bài.',
     },
     {
       label: 'Em hay nhầm phần này (Bảng so sánh)',
@@ -834,6 +842,25 @@ Hôm nay bạn muốn củng cố chủ đề nào hay cần giải câu hỏi n
             <span className="hidden sm:inline">Hội thoại mới</span>
           </button>
         </div>
+      </div>
+
+      {/* Uploaded Document Reference Strip */}
+      <div className="px-4 py-2 bg-amber-50/70 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 text-stone-700 min-w-0">
+          <FileText className="w-3.5 h-3.5 text-red-700 shrink-0" />
+          <span className="font-semibold text-red-950 truncate">
+            Tài liệu tham chiếu: Đề cương ôn tập HSG – Chuyên đề 6: Hồ Chí Minh (54 trang)
+          </span>
+        </div>
+        <a
+          href="/assets/aistudio/___c__ng__n_t_p_HSG_ch_____6_H__Ch__Minh_e4099e23.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-bold text-red-700 hover:text-red-900 underline underline-offset-2 shrink-0"
+        >
+          <span>Mở PDF gốc</span>
+          <ExternalLink className="w-3 h-3" />
+        </a>
       </div>
 
       {/* Quick Prompts Carousel with vibrant, colorful tags */}

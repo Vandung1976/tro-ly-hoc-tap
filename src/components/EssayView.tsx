@@ -69,6 +69,7 @@ export const EssayView: React.FC<EssayViewProps> = ({ onSaveEssayAttempt }) => {
   // Categories list
   const categories = [
     { id: 'all', label: 'Tất cả chuyên đề' },
+    { id: 'ho-chi-minh', label: 'Hồ Chí Minh & HSG CĐ6', filterKey: 'Hồ Chí Minh' },
     { id: 'chong-phap', label: 'Kháng chiến chống Pháp (1945–1954)', filterKey: 'Pháp' },
     { id: 'chong-my', label: 'Kháng chiến chống Mỹ (1954–1975)', filterKey: 'Mỹ' },
     { id: 'cach-mang', label: 'Phong trào CM & Đảng (1930–1945)', filterKey: '1930' },
@@ -77,6 +78,9 @@ export const EssayView: React.FC<EssayViewProps> = ({ onSaveEssayAttempt }) => {
 
   // Quick suggestion topics for the teacher generator
   const quickTopicSuggestions = [
+    { topic: 'Hành trình tìm đường cứu nước của Hồ Chí Minh (1911 - 1920)', keyword: 'So sánh với Phan Bội Châu & Phan Châu Trinh' },
+    { topic: 'Nguyễn Ái Quốc thành lập Đảng Cộng sản Việt Nam (1920 - 1930)', keyword: 'Tính sáng tạo của Cương lĩnh chính trị' },
+    { topic: 'Nguyên tắc Dĩ bất biến, ứng vạn biến & Ngoại giao cây tre', keyword: 'Hiệp định Sơ bộ 6/3/1946 & Hội nhập' },
     { topic: 'Chiến thắng Điện Biên Phủ năm 1954', keyword: 'Kế hoạch Nava & Bước ngoặt' },
     { topic: 'Hiệp định Pari năm 1973', keyword: 'Đánh cho Mỹ cút & Rút quân' },
     { topic: 'Cách mạng tháng Tám năm 1945', keyword: 'Thời cơ ngàn năm có một' },
@@ -84,7 +88,6 @@ export const EssayView: React.FC<EssayViewProps> = ({ onSaveEssayAttempt }) => {
     { topic: 'Tổng tiến công và nổi dậy Tết Mậu Thân 1968', keyword: 'Chiến tranh cục bộ & Đàm phán' },
     { topic: 'Chiến dịch Biên giới Thu - Đông 1950', keyword: 'Quyền chủ động chiến lược' },
     { topic: 'Đường lối Đổi mới Đại hội VI (1986)', keyword: 'Kinh tế nhiều thành phần' },
-    { topic: 'Việt Nam gia nhập ASEAN (1995)', keyword: 'Hội nhập & Hòa bình khu vực' },
   ];
 
   // Filter questions
@@ -93,7 +96,14 @@ export const EssayView: React.FC<EssayViewProps> = ({ onSaveEssayAttempt }) => {
       if (selectedCategory !== 'all') {
         const catObj = categories.find((c) => c.id === selectedCategory);
         if (catObj && catObj.filterKey) {
-          if (catObj.id === 'cach-mang') {
+          if (catObj.id === 'ho-chi-minh') {
+            const isMatch =
+              q.topic.includes('Hồ Chí Minh') ||
+              q.topic.includes('Chuyên đề 6') ||
+              q.question.includes('Hồ Chí Minh') ||
+              q.question.includes('Nguyễn Ái Quốc');
+            if (!isMatch) return false;
+          } else if (catObj.id === 'cach-mang') {
             const isMatch = q.topic.includes('1930') || q.topic.includes('1945') || q.topic.includes('tháng Tám');
             if (!isMatch) return false;
           } else if (catObj.id === 'doi-moi-qt') {

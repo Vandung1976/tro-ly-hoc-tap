@@ -1,6 +1,7 @@
 import { MultipleChoiceQuestion, TrueFalseQuestion, EssayQuestion } from '../types/history';
 
 export const SAMPLE_TOPICS = [
+  'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
   'Tổng hợp Ôn thi Tốt nghiệp THPT',
   'Cách mạng tháng Tám năm 1945 & Khai sinh nước VNDCCH',
   'Cuộc kháng chiến chống thực dân Pháp (1945 - 1954)',
@@ -97,6 +98,74 @@ export const SAMPLE_MULTIPLE_CHOICE: MultipleChoiceQuestion[] = [
     explanation: 'Đại hội VI (12/1986) xác định trọng tâm là đổi mới kinh tế, đồng thời từng bước đổi mới về chính trị. Về kinh tế: xóa bỏ cơ chế tập trung quan liêu bao cấp, phát triển nền kinh tế hàng hóa nhiều thành phần vận hành theo cơ chế thị trường có sự quản lý của Nhà nước.',
     historicalTip: 'Khắc ghi nguyên tắc Đổi mới: Đổi mới toàn diện, đồng bộ, nhưng lấy đổi mới kinh tế làm trọng tâm!',
   },
+  {
+    id: 'mc-hcm-1',
+    type: 'multiple_choice',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'medium',
+    question: 'Điểm khác biệt cốt lõi trong hướng đi tìm đường cứu nước của Nguyễn Tất Thành (5/6/1911) so với các bậc tiền bối như Phan Bội Châu, Phan Châu Trinh là gì?',
+    options: [
+      'Đi sang phương Đông cầu viện Nhật Bản giúp đánh Pháp',
+      'Sang phương Tây — vào thẳng sào huyệt của kẻ thù để xem xét thực chất rồi trở về giúp đồng bào',
+      'Chủ trương dựa vào sự giúp đỡ của triều đình phong kiến nhà Nguyễn',
+      'Kêu gọi cải cách kinh tế - xã hội dưới sự bảo hộ của thực dân Pháp',
+    ],
+    correctAnswer: 1,
+    explanation: 'Theo Đề cương Chuyên đề 6 (Phần II.B – Câu 1): Người quyết định sang phương Tây, tìm hiểu các nước Âu - Mỹ để xem đằng sau khẩu hiệu "tự do, bình đẳng, bác ái" họ làm thế nào rồi trở về giúp đồng bào.',
+    historicalTip: 'Phan Bội Châu hướng Đông (Nhật Bản), Phan Châu Trinh cải cách trong nước dựa Pháp; Nguyễn Tất Thành đi sang phương Tây để tìm chân lý cứu nước mới.',
+  },
+  {
+    id: 'mc-hcm-2',
+    type: 'multiple_choice',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'medium',
+    question: 'Sự kiện nào đánh dấu bước ngoặt Nguyễn Ái Quốc tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam — con đường cách mạng vô sản?',
+    options: [
+      'Gửi Bản Yêu sách của nhân dân An Nam tới Hội nghị Véc-xai (6/1919)',
+      'Đọc Sơ thảo lần thứ nhất Luận cương về vấn đề dân tộc và thuộc địa của Lê-nin (7/1920)',
+      'Tham gia sáng lập Hội Liên hiệp thuộc địa tại Pa-ri (1921)',
+      'Xuất bản tác phẩm Đường Kách mệnh (1927)',
+    ],
+    correctAnswer: 1,
+    explanation: 'Tháng 7/1920, Nguyễn Ái Quốc đọc Sơ thảo Luận cương của V.I. Lê-nin đăng trên báo Nhân đạo, từ đó xác định con đường cứu nước đúng đắn là con đường cách mạng vô sản.',
+    historicalTip: 'Phân biệt: 7/1920 (tìm thấy con đường cứu nước) ➔ 12/1920 tại Đại hội Tua (trở thành người cộng sản Việt Nam đầu tiên).',
+  },
+  {
+    id: 'mc-hcm-3',
+    type: 'multiple_choice',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'hard',
+    question: 'Luận điểm sáng tạo nổi bật của Nguyễn Ái Quốc thể hiện trong Cương lĩnh chính trị đầu tiên của Đảng Cộng sản Việt Nam (đầu năm 1930) là gì?',
+    options: [
+      'Chỉ tập hợp lực lượng công nhân và nông dân, gạt bỏ mọi giai tầng khác',
+      'Đặt nhiệm vụ giải phóng giai cấp lên trước nhiệm vụ giải phóng dân tộc',
+      'Đặt nhiệm vụ chống đế quốc giải phóng dân tộc lên hàng đầu và đoàn kết rộng rãi các giai tầng yêu nước',
+      'Chủ trương đấu tranh nghị trường ôn hòa để đòi quyền tự trị',
+    ],
+    correctAnswer: 2,
+    explanation: 'Theo Phần I Bài 16 & Phần II.B Câu 8 (Đề cương HSG Chủ đề 6): Cương lĩnh chính trị đầu tiên xác định đặt nhiệm vụ giải phóng dân tộc lên hàng đầu, công nông là gốc nhưng phải đoàn kết cả tiểu tư sản, trí thức, trung nông, phú nông, trung tiểu địa chủ và tư sản dân tộc nếu họ yêu nước.',
+    historicalTip: 'Sáng tạo của Cương lĩnh 1930: Giải phóng dân tộc là trên hết + Đại đoàn kết toàn dân tộc.',
+  },
+  {
+    id: 'mc-hcm-4',
+    type: 'multiple_choice',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'medium',
+    question: 'Chủ trương "hòa để tiến" với thực dân Pháp thông qua Hiệp định Sơ bộ (6/3/1946) và Tạm ước (14/9/1946) thể hiện nguyên tắc nào trong tư tưởng ngoại giao Hồ Chí Minh?',
+    options: [
+      'Dĩ bất biến, ứng vạn biến',
+      'Đánh nhanh, thắng nhanh',
+      'Nhân nhượng vô điều kiện mọi quyền lợi dân tộc',
+      'Đóng cửa, không đàm phán với bất kỳ cường quốc nào',
+    ],
+    correctAnswer: 0,
+    explanation: 'Theo Phần II.B Câu 11 & Đề Hà Nội Bảng B Câu 7: "Bất biến" là độc lập dân tộc, chủ quyền, thống nhất; "vạn biến" là sách lược mềm dẻo ("hòa để tiến") để đuổi 20 vạn quân Tưởng và kéo dài thời gian chuẩn bị kháng chiến.',
+    historicalTip: 'Hòa với Pháp để đuổi Tưởng, giữ vững chính quyền cách mạng — đỉnh cao nghệ thuật "Dĩ bất biến, ứng vạn biến".',
+  },
 ];
 
 export const SAMPLE_TRUE_FALSE: TrueFalseQuestion[] = [
@@ -171,6 +240,42 @@ export const SAMPLE_TRUE_FALSE: TrueFalseQuestion[] = [
       },
     ],
     overallExplanation: 'Hiệp định Pari 1973 là mốc lịch sử vĩ đại, đòn ngoại giao quyết định đưa đến Đại thắng mùa Xuân 1975 giải phóng hoàn toàn miền Nam, thống nhất đất nước.',
+  },
+  {
+    id: 'tf-hcm-1',
+    type: 'true_false',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'hard',
+    passage: `Tháng 7-1920, khi đọc Sơ thảo lần thứ nhất những luận cương về vấn đề dân tộc và vấn đề thuộc địa của Lê-nin trên báo Nhân đạo, Nguyễn Ái Quốc đã giải đáp được con đường giải phóng cho nhân dân Việt Nam. Người xúc động nói: "Ngồi một mình trong buồng tối mà tôi nói to lên như đang nói trước quần chúng đông đảo: Hỡi đồng bào bị đọa đày đau khổ! Đây là cái cần thiết cho chúng ta, đây là con đường giải phóng chúng ta!". Tháng 12-1920, tại Đại hội Tua, Người bỏ phiếu tán thành gia nhập Quốc tế Cộng sản và tham gia sáng lập Đảng Cộng sản Pháp.`,
+    leadIn: 'Đọc đoạn tư liệu trích từ Đề cương Chuyên đề 6 và xác định tính Đúng/Sai của các mệnh đề sau:',
+    statements: [
+      {
+        id: 's-hcm-1-1',
+        text: 'Tháng 7-1920, Nguyễn Ái Quốc tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam là con đường cách mạng vô sản.',
+        isCorrect: true,
+        explanation: 'Đúng theo Đề cương Chuyên đề 6 (Phần I – Bài 15 & Bài 16; Phần II.B – Câu 1).',
+      },
+      {
+        id: 's-hcm-1-2',
+        text: 'Từ tháng 7-1920 đến tháng 12-1920, Nguyễn Ái Quốc đã hoàn thành việc hợp nhất các tổ chức cộng sản thành lập Đảng Cộng sản Việt Nam.',
+        isCorrect: false,
+        explanation: 'Sai. Hội nghị hợp nhất thành lập Đảng Cộng sản Việt Nam diễn ra đầu năm 1930 tại Cửu Long (Hương Cảng). Tháng 12-1920 tại Đại hội Tua là sáng lập Đảng Cộng sản Pháp.',
+      },
+      {
+        id: 's-hcm-1-3',
+        text: 'Đại hội lần thứ XVIII của Đảng Xã hội Pháp ở Tua (12-1920) đánh dấu bước ngoặt Nguyễn Ái Quốc từ người yêu nước trở thành chiến sĩ cộng sản Việt Nam đầu tiên.',
+        isCorrect: true,
+        explanation: 'Đúng. Người bỏ phiếu tán thành gia nhập Quốc tế III và tham gia sáng lập Đảng Cộng sản Pháp.',
+      },
+      {
+        id: 's-hcm-1-4',
+        text: 'Con đường cứu nước Nguyễn Ái Quốc tìm thấy năm 1920 là sự tiếp tục khuynh hướng dân chủ tư sản của Phan Bội Châu và Phan Châu Trinh.',
+        isCorrect: false,
+        explanation: 'Sai. Đây là khuynh hướng mới: cách mạng vô sản gắn giải phóng dân tộc với giải phóng giai cấp.',
+      },
+    ],
+    overallExplanation: 'Năm 1920 là cột mốc quyết định chấm dứt sự tìm tòi đường lối cứu nước của Nguyễn Ái Quốc, gắn cách mạng Việt Nam với cách mạng vô sản thế giới.',
   },
 ];
 
@@ -522,6 +627,94 @@ Thời cơ cách mạng là sự kết hợp nhuần nhuyễn giữa điều ki�
 - Duy trì hòa bình, an ninh và thượng tôn pháp luật: Kiên trì thúc đẩy lập trường chung của ASEAN về hòa bình, an ninh ở Biển Đông, giải quyết hòa bình các tranh chấp dựa trên luật pháp quốc tế và Công ước Luật biển của LHQ (UNCLOS 1982), thực hiện DOC và tiến tới COC thực chất, hiệu lực.`,
     rubric: 'Thang điểm 10: Quá trình và ý nghĩa gia nhập năm 1995 (3.5đ); Đóng góp mở rộng ASEAN 10 và thể chế Cộng đồng (3.5đ); Vai trò Chủ tịch và giữ vững an ninh Biển Đông (2.0đ); Trình bày logic, sâu sắc (1.0đ).',
     guideNote: 'Cần làm bật được ý nghĩa ngày 28/7/1995 là dấu mốc hội nhập quốc tế đa phương đầu tiên của Việt Nam trong thời kỳ Đổi mới.',
+  },
+  {
+    id: 'es-hcm-1',
+    type: 'essay',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'hard',
+    question: 'Phân tích hành trình tìm đường cứu nước của Nguyễn Ái Quốc (1911 – 1920) và chỉ ra điểm mới, sự khác biệt so với các sĩ phu yêu nước đầu thế kỉ XX (Phan Bội Châu, Phan Châu Trinh).',
+    keyPoints: [
+      'Bối cảnh đất nước khủng hoảng sâu sắc về đường lối cứu nước sau thất bại của phong trào Cần vương, Yên Thế và khuynh hướng dân chủ tư sản.',
+      'Ngày 5/6/1911: Rời bến Nhà Rồng sang phương Tây tìm đường cứu nước với nhận thức đi thẳng vào trung tâm đế quốc xem thực chất.',
+      'Giai đoạn 1911–1918: Đi qua nhiều châu lục, lao động, học hỏi thực tiễn các dân tộc thuộc địa và giai cấp công nhân các nước tư bản.',
+      '6/1919: Gửi Bản Yêu sách của nhân dân An Nam tới Hội nghị Véc-xai, nhận ra chân lý muốn giải phóng phải dựa vào sức mình là chính.',
+      '7/1920 & 12/1920: Đọc Luận cương Lê-nin (tìm thấy con đường cách mạng vô sản) và dự Đại hội Tua (trở thành người cộng sản Việt Nam đầu tiên).',
+      'Khác biệt so với Phan Bội Châu (bạo động dựa Nhật), Phan Châu Trinh (cải cách dựa Pháp): Nguyễn Tất Thành xác định đúng bản chất đế quốc và chọn con đường cách mạng vô sản.',
+    ],
+    suggestedAnswer: `1. Bối cảnh và điểm khởi đầu (5/6/1911):
+- Cuối thế kỉ XIX – đầu thế kỉ XX, phong trào Cần vương, Yên Thế thất bại; các con đường cứu nước theo khuynh hướng dân chủ tư sản của Phan Bội Châu và Phan Châu Trinh rơi vào bế tắc.
+- Dù khâm phục tinh thần yêu nước của các bậc tiền bối, Nguyễn Tất Thành không tán thành con đường "cầu viện Nhật" hay "dựa Pháp để cải cách". Ngày 5/6/1911, Người rời bến Nhà Rồng trên tàu La-tu-sơ Tơ-rê-vin đi sang phương Tây.
+
+2. Hành trình khảo sát thực tiễn và bước ngoặt tư tưởng (1911 – 1920):
+- 1911 – 1917: Qua nhiều nước châu Á, châu Phi, châu Mỹ, châu Âu; trực tiếp lao động cùng công nhân và nhân dân thuộc địa, nhận ra ở đâu đế quốc thực dân cũng tàn bạo, ở đâu nhân dân lao động cũng bị áp bức.
+- 6/1919: Gửi Bản Yêu sách của nhân dân An Nam tới Hội nghị Véc-xai; rút ra bài học các dân tộc muốn được giải phóng chỉ có thể dựa vào sức lực của chính mình.
+- 7/1920: Đọc Sơ thảo lần thứ nhất những luận cương về vấn đề dân tộc và thuộc địa của Lê-nin, tìm thấy con đường cứu nước đúng đắn: cách mạng vô sản.
+- 12/1920: Tại Đại hội Tua, bỏ phiếu tán thành Quốc tế Cộng sản và tham gia sáng lập Đảng Cộng sản Pháp, trở thành người cộng sản Việt Nam đầu tiên.
+
+3. Điểm mới so với Phan Bội Châu và Phan Châu Trinh:
+- Về hướng đi & mục đích: Sang phương Tây tìm hiểu thực chất xã hội tư bản thay vì cầu ngoại viện (Nhật) hay xin Pháp cải cách.
+- Về nhận thức kẻ thù – bạn đồng minh: Phân biệt rõ nhân dân lao động chính quốc với giai cấp thống trị thực dân, đặt cách mạng giải phóng dân tộc trong quỹ đạo cách mạng vô sản thế giới.`,
+    rubric: 'Thang điểm 10 (theo Phần II.B Câu 1 & Đề Đắk Lắk N2 / Cần Thơ trong Đề cương HSG Chủ đề 6): Bối cảnh & hướng đi 1911 (2.0đ); Hành trình 1911–1920 & bước ngoặt 1920 (4.0đ); So sánh điểm mới với Phan Bội Châu – Phan Châu Trinh (3.0đ); Tổng kết & đánh giá (1.0đ).',
+    guideNote: 'Theo Đề cương Chủ đề 6 (Phần II.B Câu 1 & Bảng so sánh), cần làm rõ 3 cột: Phan Bội Châu – Phan Châu Trinh – Nguyễn Tất Thành về chủ trương, biện pháp, kết cục và bước phát triển mới của Nguyễn Ái Quốc.',
+  },
+  {
+    id: 'es-hcm-2',
+    type: 'essay',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'hard',
+    question: 'Làm rõ vai trò sáng tạo của Nguyễn Ái Quốc trong quá trình chuẩn bị và thành lập Đảng Cộng sản Việt Nam (1920 – 1930) theo Đề cương Chuyên đề 6.',
+    keyPoints: [
+      'Chuẩn bị về tư tưởng, chính trị: viết báo Người cùng khổ, Bản án chế độ thực dân Pháp, truyền bá lý luận giải phóng dân tộc (Tác phẩm Đường Kách mệnh 1927).',
+      'Chuẩn bị về tổ chức: lập Hội Liên hiệp thuộc địa (1921), Cộng sản đoàn (2/1925) và Hội Việt Nam Cách mạng Thanh niên (6/1925), ra báo Thanh niên (21/6/1925).',
+      'Chủ trì Hội nghị hợp nhất các tổ chức cộng sản (6/1 – 7/2/1930) tại Cửu Long – Hương Cảng, thành lập Đảng Cộng sản Việt Nam.',
+      'Quy luật sáng tạo đặc thù: Chủ nghĩa Mác – Lê-nin + Phong trào công nhân + Phong trào yêu nước Việt Nam.',
+      'Soạn thảo Cương lĩnh chính trị đầu tiên: Đặt giải phóng dân tộc lên hàng đầu, xác định công nông là gốc đồng thời đại đoàn kết toàn dân tộc.',
+    ],
+    suggestedAnswer: `1. Chuẩn bị các điều kiện thành lập Đảng (1920 – 1929):
+- Về tư tưởng, chính trị: Qua các báo Người cùng khổ, Nhân đạo, tác phẩm Bản án chế độ thực dân Pháp (1925) và Đường Kách mệnh (1927), Người truyền bá chủ nghĩa Mác – Lê-nin kết hợp phong trào yêu nước, giải thích vì sao cách mạng cần có Đảng lãnh đạo.
+- Về tổ chức: Tháng 6/1925 lập Hội Việt Nam Cách mạng Thanh niên ở Quảng Châu, ra báo Thanh niên (21/6/1925) và mở lớp huấn luyện đào tạo cán bộ cách mạng về nước hoạt động (phong trào Vô sản hóa 1928).
+
+2. Hợp nhất các tổ chức cộng sản (đầu năm 1930):
+- Trước tình hình năm 1929 xuất hiện 3 tổ chức cộng sản hoạt động riêng rẽ, Nguyễn Ái Quốc với tư cách phái viên Quốc tế Cộng sản đã chủ trì Hội nghị hợp nhất tại Cửu Long (Hương Cảng, từ 6/1 đến 7/2/1930), thống nhất thành Đảng Cộng sản Việt Nam.
+
+3. Tính sáng tạo nổi bật của Nguyễn Ái Quốc:
+- Về quy luật ra đời Đảng: Kết hợp 3 yếu tố (Chủ nghĩa Mác – Lê-nin + Phong trào công nhân + Phong trào yêu nước).
+- Về Cương lĩnh chính trị đầu tiên (Chính cương vắn tắt, Sách lược vắn tắt): Giải quyết đúng đắn mối quan hệ giữa vấn đề dân tộc và giai cấp; đặt nhiệm vụ chống đế quốc giải phóng dân tộc lên hàng trước tiên; chủ trương đại đoàn kết các giai tầng yêu nước ngoài công nông (tiểu tư sản, trí thức, trung nông, phú nông, trung tiểu địa chủ, tư sản dân tộc).`,
+    rubric: 'Thang điểm 10 (theo Đề cương Chủ đề 6 – Đắk Lắk N1 & Phần II.B Câu 8): Chuẩn bị tư tưởng – chính trị – tổ chức (3.5đ); Vai trò hợp nhất 1930 (2.5đ); Phân tích 2 điểm sáng tạo lớn về quy luật ra đời và Cương lĩnh chính trị (3.0đ); Ý nghĩa bước ngoặt (1.0đ).',
+    guideNote: 'Luôn nhấn mạnh thêm yếu tố thứ 3 ("phong trào yêu nước") và tinh thần đại đoàn kết dân tộc trong Cương lĩnh chính trị đầu tiên.',
+  },
+  {
+    id: 'es-hcm-3',
+    type: 'essay',
+    topic: 'Hồ Chí Minh trong lịch sử Việt Nam (Chuyên đề 6 – Đề cương HSG)',
+    grade: '12',
+    difficulty: 'hard',
+    question: 'Phân tích nghệ thuật ngoại giao "Dĩ bất biến, ứng vạn biến" của Chủ tịch Hồ Chí Minh giai đoạn 1945 – 1946 và giá trị kế thừa trong đường lối "ngoại giao cây tre Việt Nam" hiện nay.',
+    keyPoints: [
+      'Giải thích mệnh đề "Dĩ bất biến, ứng vạn biến" (Bác dặn cụ Huỳnh Thúc Kháng năm 1946 trước khi sang Pháp).',
+      '"Bất biến" là mục tiêu chiến lược thiêng liêng: độc lập dân tộc, chủ quyền quốc gia, thống nhất toàn vẹn lãnh thổ và tự do hạnh phúc của nhân dân.',
+      '"Vạn biến" là sự linh hoạt về sách lược tùy bối cảnh: Trước 6/3/1946 hòa Tưởng đánh Pháp ở Nam Bộ; từ 6/3/1946 ký Hiệp định Sơ bộ và Tạm ước 14/9/1946 với Pháp để đuổi 20 vạn quân Tưởng và kéo dài thời gian chuẩn bị kháng chiến.',
+      'Kết quả: Bảo vệ chính quyền cách mạng non trẻ trong tình thế "ngàn cân treo sợi tóc", tránh đối đầu nhiều kẻ thù cùng lúc.',
+      'Liên hệ "ngoại giao cây tre Việt Nam": Gốc vững (độc lập tự chủ, lợi ích quốc gia - dân tộc), thân chắc (bản lĩnh kiên cường), cành uyển chuyển (đa phương hóa, đa dạng hóa, linh hoạt mềm dẻo).',
+    ],
+    suggestedAnswer: `1. Ý nghĩa mệnh đề "Dĩ bất biến, ứng vạn biến":
+- "Dĩ bất biến" là lấy cái không đổi (nguyên tắc chiến lược tối thượng: độc lập dân tộc, chủ quyền, thống nhất toàn vẹn lãnh thổ) làm nền tảng kiên định.
+- "Ứng vạn biến" là dùng sự linh hoạt, mềm dẻo về sách lược, biện pháp đấu tranh để ứng phó với mọi biến chuyển phức tạp của tình hình quốc tế và tương quan lực lượng.
+
+2. Thực tiễn vận dụng giai đoạn 1945 – 1946:
+- Sau Cách mạng tháng Tám 1945, nước Việt Nam Dân chủ Cộng hòa rơi vào tình thế "ngàn cân treo sợi tóc", cùng lúc đối mặt quân Tưởng ở miền Bắc, quân Anh – Pháp ở miền Nam.
+- Giai đoạn trước 6/3/1946: Ta thực hiện sách lược hòa hoãn với quân Trung Hoa Dân quốc để tập trung lực lượng kháng chiến chống thực dân Pháp quay trở lại xâm lược Nam Bộ.
+- Giai đoạn từ 6/3/1946: Trước sự câu kết Hiệp ước Hoa – Pháp (28/2/1946), Chủ tịch Hồ Chí Minh chủ động lựa chọn con đường "hòa để tiến", ký Hiệp định Sơ bộ (6/3/1946) và Tạm ước (14/9/1946). Sách lược khôn khéo này giúp đuổi nhanh 20 vạn quân Tưởng về nước, tránh đối đầu nhiều kẻ thù cùng lúc và kéo dài gần một năm hòa bình quý giá để chuẩn bị lực lượng cho cuộc kháng chiến toàn quốc (19/12/1946).
+
+3. Kế thừa và phát triển thành trường phái "Ngoại giao cây tre Việt Nam" hiện nay:
+- Gốc vững: Kiên định mục tiêu độc lập dân tộc gắn liền chủ nghĩa xã hội, bảo vệ lợi ích tối cao của quốc gia - dân tộc dựa trên luật pháp quốc tế.
+- Thân chắc: Bản lĩnh, tự cường và chính nghĩa.
+- Cành uyển chuyển: Thực hiện đối ngoại độc lập, tự chủ, hòa bình, hợp tác, đa phương hóa, đa dạng hóa ("thêm bạn, bớt thù", là bạn, là đối tác tin cậy của cộng đồng quốc tế).`,
+    rubric: 'Thang điểm 10 (theo Đề cương HSG Chuyên đề 6 – Hà Nội Bảng B Câu 7 & Đà Nẵng Câu 5): Giải thích nguyên tắc (2.0đ); Bối cảnh & thực tiễn sách lược 1945–1946 (4.0đ); Ý nghĩa lịch sử (1.5đ); Phân tích & liên hệ Ngoại giao cây tre Việt Nam (2.5đ).',
+    guideNote: 'Phân biệt rõ chiến lược ("bất biến") với sách lược ("vạn biến"), đồng thời gắn chặt hình ảnh gốc vững - thân chắc - cành uyển chuyển của cây tre Việt Nam.',
   },
 ];
 

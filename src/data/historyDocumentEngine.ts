@@ -1,4 +1,5 @@
 // Engine for solving multiple-choice and essay questions strictly based on the uploaded THPT history materials
+import { answerFromUploadedDocuments } from '../../api/hoChiMinhKnowledge.js';
 
 export interface QuestionAnalysisResult {
   isHandled: boolean;
@@ -60,6 +61,17 @@ Theo yêu cầu, tôi chỉ trả lời các câu hỏi dựa trên các tài li
       isHandled: true,
       type: 'generate_quiz',
       response: generateTopicQuiz(lower),
+    };
+  }
+
+  // 3.5. Prioritize exact answers from the uploaded 54-page PDF (Chuyên đề 6: Hồ Chí Minh & Đề HSG các tỉnh)
+  const uploadedDocAnswer = answerFromUploadedDocuments(q);
+  if (uploadedDocAnswer) {
+    const isEssay = detectEssayQuestion(lower);
+    return {
+      isHandled: true,
+      type: isEssay ? 'essay' : 'topic_review',
+      response: uploadedDocAnswer,
     };
   }
 
@@ -185,7 +197,7 @@ function solvePastedMultipleChoiceQuestion(rawText: string, lower: string): stri
       explanation = `**Chiến dịch Biên giới thu - đông 1950** là chiến dịch tiến công lớn đầu tiên của bộ đội chủ lực, giành thắng lợi vang dội: khai thông biên giới Việt - Trung, mở rộng căn cứ địa Việt Bắc, giành **quyền chủ động chiến lược trên chiến trường chính Bắc Bộ**.`;
       tip = 'Biên giới 1950 = Ta giành quyền chủ động chiến lược trên chiến trường chính!';
     } else if (lower.includes('điện biên phủ') || lower.includes('nava') || lower.includes('lừng lẫy')) {
-      targetOption = findMatchingOption(rawText, ['điện biên phủ', 'nava', 'đỉnh cao', '7/5/1954', 'nava']) || 'D';
+      targetOption = findMatchingOption(rawText, ['điện biên phủ', 'nava', 'đỉnh cao', '7/5/1954']) || 'D';
       explanation = `**Chiến dịch lịch sử Điện Biên Phủ (13/3 – 7/5/1954)** là đỉnh cao của cuộc Tiến công chiến lược Đông - Xuân 1953 - 1954, đập tan hoàn toàn **Kế hoạch Nava** và ý chí xâm lược của thực dân Pháp có Mỹ giúp sức, buộc Pháp ký Hiệp định Giơ-ne-vơ.`;
       tip = 'Điện Biên Phủ 1954: "Lừng lẫy năm châu, chấn động địa cầu", quyết định thắng lợi trên bàn đàm phán.';
     } else {
@@ -242,6 +254,36 @@ function solvePastedMultipleChoiceQuestion(rawText: string, lower: string): stri
     targetOption = findMatchingOption(rawText, ['kinh tế', 'đổi mới kinh tế', 'đại hội vi', 'thị trường', '12/1986']) || 'B';
     explanation = `**Đại hội đại biểu toàn quốc lần thứ VI của Đảng (tháng 12/1986)** đã khởi xướng đường lối đổi mới toàn diện đất nước, trong đó xác định **trọng tâm là đổi mới kinh tế**, xây dựng nền kinh tế hàng hóa nhiều thành phần vận hành theo cơ chế thị trường định hướng xã hội chủ nghĩa.`;
     tip = 'Nguyên tắc Đổi mới: Đổi mới toàn diện và đồng bộ, lấy đổi mới kinh tế làm trọng tâm!';
+  }
+  // 7. Topic: Hồ Chí Minh (Chuyên đề 6)
+  else if (
+    lower.includes('hồ chí minh') ||
+    lower.includes('nguyễn tất thành') ||
+    lower.includes('bến nhà rồng') ||
+    lower.includes('luận cương') ||
+    lower.includes('lê-nin') ||
+    lower.includes('đại hội tua') ||
+    lower.includes('dục thanh') ||
+    lower.includes('unesco')
+  ) {
+    relatedLesson = 'Chủ đề 6: Hồ Chí Minh trong lịch sử Việt Nam (Đề cương HSG & SGK Lịch sử 12)';
+    if (lower.includes('tìm thấy') || lower.includes('luận cương') || lower.includes('lê-nin') || lower.includes('7/1920')) {
+      targetOption = findMatchingOption(rawText, ['luận cương', 'lê-nin', 'vô sản', '7/1920']) || 'B';
+      explanation = `Theo **Đề cương Chuyên đề 6 (Phần I – Bài 15 & Bài 16)**: Tháng **7/1920**, Nguyễn Ái Quốc đọc *Sơ thảo lần thứ nhất những luận cương về vấn đề dân tộc và vấn đề thuộc địa* của V.I. Lê-nin, tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam: **con đường cách mạng vô sản**.`;
+      tip = 'Phân biệt: 7/1920 đọc Luận cương Lê-nin (tìm thấy con đường cứu nước) vs 12/1920 Đại hội Tua (trở thành người cộng sản đầu tiên).';
+    } else if (lower.includes('cộng sản') || lower.includes('đại hội tua') || lower.includes('12/1920')) {
+      targetOption = findMatchingOption(rawText, ['tua', 'cộng sản pháp', 'quốc tế iii', '12/1920']) || 'C';
+      explanation = `Tháng **12/1920**, tại Đại hội lần thứ XVIII của Đảng Xã hội Pháp ở Tua, Nguyễn Ái Quốc bỏ phiếu tán thành gia nhập Quốc tế III và tham gia sáng lập Đảng Cộng sản Pháp, đánh dấu bước ngoặt từ chủ nghĩa yêu nước đến chủ nghĩa Mác – Lê-nin, trở thành chiến sĩ cộng sản Việt Nam đầu tiên.`;
+      tip = 'Mốc 12/1920: Người chiến sĩ cộng sản Việt Nam đầu tiên!';
+    } else if (lower.includes('5/6/1911') || lower.includes('nhà rồng') || lower.includes('tây phương') || lower.includes('văn ba')) {
+      targetOption = findMatchingOption(rawText, ['1911', 'nhà rồng', 'pháp', 'tây phương', 'văn ba']) || 'A';
+      explanation = `Ngày **5/6/1911**, tại Bến cảng Nhà Rồng, với tên Văn Ba, Nguyễn Tất Thành lên tàu Đô đốc La-tu-sơ Tơ-rê-vin sang phương Tây tìm đường cứu nước (*"Tôi muốn đi ra ngoài, xem nước Pháp và các nước khác..."*).`;
+      tip = 'Hướng đi mới của Nguyễn Tất Thành: Sang phương Tây (xem xét thực chất văn minh "tự do, bình đẳng, bác ái"), khác hướng Đông sang Nhật của Phan Bội Châu.';
+    } else {
+      targetOption = detectLikelyCorrectOption(rawText, lower) || 'B';
+      explanation = `Căn cứ **Đề cương Chuyên đề 6: Hồ Chí Minh trong lịch sử Việt Nam** và SGK Lịch sử 12 Kết nối tri thức: Phương án lựa chọn phản ánh đúng sự kiện và tư tưởng của Chủ tịch Hồ Chí Minh.`;
+      tip = 'Chú ý các mốc: 5/6/1911 (Nhà Rồng) ➔ 7/1920 (Luận cương) ➔ 12/1920 (Đại hội Tua) ➔ Đầu 1930 (Lập Đảng) ➔ 28/1/1941 (Về nước) ➔ 2/9/1945 (Tuyên ngôn).';
+    }
   } else {
     targetOption = detectLikelyCorrectOption(rawText, lower) || 'A';
     explanation = `Căn cứ theo kiến thức trong SGK Lịch sử 12 mới và bộ tài liệu ôn luyện thi tốt nghiệp THPT: Phương án được lựa chọn là đáp án chính xác nhất, phù hợp với mốc thời gian và tính chất lịch sử của câu hỏi.`;
@@ -497,6 +539,32 @@ function generateTopicQuiz(lower: string): string {
   - D sai vì nguyên tắc bất khả xâm phạm là **không can thiệp vào công việc nội bộ** của bất kỳ quốc gia nào.`;
   }
 
+  if (
+    lower.includes('hồ chí minh') ||
+    lower.includes('nguyễn ái quốc') ||
+    lower.includes('nguyễn tất thành') ||
+    lower.includes('chuyên đề 6') ||
+    lower.includes('chủ đề 6') ||
+    lower.includes('hsg')
+  ) {
+    return `### 📝 Câu hỏi trắc nghiệm Chuyên đề 6: Hồ Chí Minh (Theo Đề cương HSG trên App)
+
+**Câu hỏi:** Sự kiện nào đánh dấu bước ngoặt quyết định đưa Nguyễn Ái Quốc tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam — con đường cách mạng vô sản?
+
+* **A.** Gửi Bản Yêu sách của nhân dân An Nam tới Hội nghị Véc-xai (6/1919).
+* **B.** Đọc *Sơ thảo lần thứ nhất những luận cương về vấn đề dân tộc và vấn đề thuộc địa* của Lê-nin (7/1920).
+* **C.** Thành lập Hội Việt Nam Cách mạng Thanh niên tại Quảng Châu (6/1925).
+* **D.** Chủ trì Hội nghị hợp nhất các tổ chức cộng sản tại Cửu Long – Hương Cảng (đầu 1930).
+
+---
+👉 **Đáp án đúng là: B - Đọc Sơ thảo Luận cương của Lê-nin (7/1920).**
+
+* **Giải thích chi tiết theo tài liệu nguồn (Phần I – Bài 15 & Bài 16; Phần II.B – Câu 1):**
+  - Tháng **7/1920**, khi đọc Luận cương của Lê-nin trên báo *Nhân đạo*, Nguyễn Ái Quốc xúc động thốt lên: *"Hỡi đồng bào bị đọa đày đau khổ! Đây là cái cần thiết cho chúng ta, đây là con đường giải phóng chúng ta!"*.
+  - Từ đây, Người hoàn toàn tin theo Lê-nin, theo Quốc tế thứ III, giải quyết được cuộc khủng hoảng đường lối cứu nước của dân tộc Việt Nam.
+* 💡 **Mẹo tránh bẫy:** Nhớ cặp mốc năm 1920: **7/1920** (tìm thấy con đường cứu nước) ➔ **12/1920 tại Đại hội Tua** (bỏ phiếu gia nhập Quốc tế III, sáng lập Đảng Cộng sản Pháp, trở thành người cộng sản Việt Nam đầu tiên).`;
+  }
+
   return `### 📝 Câu hỏi trắc nghiệm Lịch sử THPT chuẩn đề thi mới
 
 **Câu hỏi:** Thắng lợi nào của quân và dân ta đã giáng đòn quyết định vào ý chí xâm lược của thực dân Pháp, làm phá sản hoàn toàn Kế hoạch Nava và mở đường cho việc ký kết Hiệp định Giơ-ne-vơ năm 1954?
@@ -527,15 +595,23 @@ function checkRecognizedHistoryTopic(lower: string): boolean {
     'kháng chiến', 'chống pháp', 'chống mỹ', 'việt bắc', 'biên giới', 'điện biên phủ',
     'nava', 'giơ-ne-vơ', 'geneva', 'đồng khởi', 'ấp bắc', 'vạn tường', 'mậu thân',
     'chiến tranh đặc biệt', 'chiến tranh cục bộ', 'việt nam hóa', 'điện biên phủ trên không',
-    'pari', 'paris', 'tây nguyên', 'huế - đà nẵng', 'hồ chí minh', '30/4/1975',
+    'pari', 'paris', 'tây nguyên', 'huế - đà nẵng', '30/4/1975',
     'biên giới tây nam', 'biên giới phía bắc', 'biển đảo', 'hoàng sa', 'trường sa',
     // Theme 4: Doi Moi 1986
     'đổi mới', '1986', 'đại hội vi', 'kinh tế thị trường', 'khoán 10', 'nhiều thành phần',
     // Theme 5: Foreign relations
     'đối ngoại', 'ngoại giao', 'đa phương hóa', 'đa dạng hóa', 'hội nhập',
-    // Theme 6: Ho Chi Minh & Party 1930
-    'hồ chí minh', 'nguyễn ái quốc', 'thành lập đảng', 'cương lĩnh', 'hương cảng',
-    '1930', '1941', 'trung ương 8', 'bác hồ',
+    // Theme 6: Ho Chi Minh & Uploaded HSG 54-page PDF
+    'hồ chí minh', 'nguyễn ái quốc', 'nguyễn tất thành', 'nguyễn sinh cung', 'văn ba',
+    'thành lập đảng', 'cương lĩnh', 'hương cảng', '1930', '1941', 'trung ương 8', 'bác hồ',
+    'nghệ an', 'hoàng trù', 'kim liên', 'dục thanh', 'bến nhà rồng', 'đại hội tua', 'luận cương',
+    'dĩ bất biến', 'ứng vạn biến', 'hòa để tiến', 'cây tre', 'tiến công trong phản công',
+    'lời kêu gọi toàn quốc kháng chiến', 'di chúc', 'mặt trận đặc biệt', 'quả cân', 'lạc nước',
+    'nguyễn trung thành', 'mạch quang thắng', 'đa-vít ma', 'chưa đến nơi', 'unesco',
+    'chuyên đề 6', 'chủ đề 6', 'bài 15', 'bài 16', 'bài 17', 'đề cương', 'tài liệu', 'hsg',
+    'bắc ninh', 'đắk lắk', 'hưng yên', 'hải phòng', 'tây ninh', 'cần thơ', 'khánh hòa',
+    'hà tĩnh', 'quảng ninh', 'quảng trị', 'ninh bình', 'thanh hóa', 'an giang', 'sơn la',
+    'lạng sơn', 'đà nẵng', 'vĩnh long', 'quảng ngãi', 'lào cai', 'đồng tháp', 'đồng nai', 'cà mau',
     // Generic exam / quiz terms
     'trắc nghiệm', 'tự luận', 'đáp án', 'câu hỏi', 'đề thi', 'lịch sử 12', 'thpt', 'tốt nghiệp'
   ];
